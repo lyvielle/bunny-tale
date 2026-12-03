@@ -2510,7 +2510,7 @@ clearNotes();
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)appBg=false;
  presence();
- if(!document.hidden){wake();clearNotes()}
+ if(!document.hidden){wake();clearNotes();setTimeout(takeShared,0)} // after the gate's listener has decided about a reload
 });
 /* size the app to what is really visible; also at load and a few times while mobile browsers settle their viewport */
 function fit(){
@@ -2528,13 +2528,14 @@ addEventListener('resize',fit);addEventListener('orientationchange',fit);addEven
 if(window.visualViewport)visualViewport.addEventListener('resize',fit);
 /* the fake error page belongs to "opening the app": a PWA that was only suspended wakes up
    without loading the page again, so load it ourselves once the app has been away for a while */
+let reloading=false; // set when this page is about to be replaced by the fake error screen: shares wait for the next page
 if(ME.gate){
  let away=0;
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){away=Date.now();return}
-  if(away&&Date.now()-away>30000){away=0;location.reload()}
+  if(away&&Date.now()-away>30000){away=0;reloading=true;location.reload()}
  },true);
- addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ addEventListener('pageshow',e=>{if(e.persisted){reloading=true;location.reload()}});
 }
 (async()=>{
  const j=await fetchPage();if(!j)return;
@@ -2554,7 +2555,8 @@ function putShared(text,fs){
 }
 let sharing=false;
 async function takeShared(){
- if(sharing)return;sharing=true;
+ // hidden: the app was just handed a share in the background; it is taken once visible, or by the page after the fake error screen
+ if(sharing||reloading||document.hidden)return;sharing=true;
  try{
   if(window.BunnyApp&&BunnyApp.takeShared){
    const s=BunnyApp.takeShared();if(!s)return;
@@ -2562,15 +2564,17 @@ async function takeShared(){
    for(let i=0;i<meta.files.length;i++){const f=meta.files[i];
     try{const r=await fetch('/__appshare/'+i+'?k='+k,{cache:'no-store'});if(r.ok){const b=await r.blob();fs.push(new File([b],f.n||'file',{type:f.t||b.type}))}}catch(_){}}
    if(fs.length<meta.files.length)toast('Some shared files could not be read');
+   if(reloading)return;
    putShared(meta.text,fs);
    if(BunnyApp.sharedDone)BunnyApp.sharedDone(); // only now: a reload in between (fake error screen) keeps the share for the next page
    return;
   }
   if(!window.caches)return;
   const c=await caches.open('bunnychat-v3'),mr=await c.match('/__share/meta');
-  if(!mr)return;
+  if(!mr||reloading)return;
   const meta=await mr.json(),fs=[];
   for(let i=0;i<meta.n;i++){const r=await c.match('/__share/'+i);if(r){const b=await r.blob();fs.push(new File([b],decodeURIComponent(r.headers.get('x-name')||'file'),{type:b.type}))}}
+  if(reloading)return;
   await c.delete('/__share/meta');for(let i=0;i<meta.n;i++)await c.delete('/__share/'+i);
   try{history.replaceState(null,'','/')}catch(_){}
   putShared(meta.text,fs);
