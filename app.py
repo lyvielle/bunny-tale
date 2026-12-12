@@ -1259,6 +1259,7 @@ ICONS = {
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     "mic": '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
     "stop": '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+    "paste": '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
     "clip": '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     "send": '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
     "user": '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -1493,6 +1494,7 @@ CHAT = """<header class=bar>""" + BRAND + """<div class=rt><span id=st class=st 
 <button type=button id=attach class="btn ghost" title=Attach><svg viewBox="0 0 24 24">{{I.clip|safe}}</svg></button>
 <div id=amenu class=amenu hidden><button type=button id=mmedia><svg viewBox="0 0 24 24">{{I.image|safe}}</svg>Attach media</button>
 <button type=button id=mfile><svg viewBox="0 0 24 24">{{I.clip|safe}}</svg>Attach file</button>
+<button type=button id=mpaste><svg viewBox="0 0 24 24">{{I.paste|safe}}</svg>Paste from clipboard</button>
 <button type=button id=mgif><span class=gb>GIF</span>Send a GIF</button>
 <button type=button id=mrec><svg viewBox="0 0 24 24">{{I.mic|safe}}</svg>Record voice</button>
 <button type=button id=malarm><svg viewBox="0 0 24 24">{{I.alarm|safe}}</svg>Send alarm</button></div>
@@ -2069,7 +2071,6 @@ ta.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&editing){cancelEdit();return}
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();send()}
 });
-ta.addEventListener('paste',e=>{const fs=[...(e.clipboardData&&e.clipboardData.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}});
 const CANREC=!!(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 $('#mgif').hidden=!GP;$('#mrec').hidden=!CANREC;
 attachb.onclick=()=>{amenu.hidden=!amenu.hidden}; // small menu: media (gallery), file, GIF, voice
@@ -2080,10 +2081,41 @@ document.addEventListener('click',e=>{if(!e.target.closest('#amenu,#attach'))ame
 addEventListener('keydown',e=>{if(e.key==='Escape')amenu.hidden=true});
 fileIn.onchange=()=>{addFiles(fileIn.files);fileIn.value=''};
 mediaIn.onchange=()=>{addFiles(mediaIn.files);mediaIn.value=''};
-const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
-addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();document.body.classList.add('drag')}});
+/* clipboard and drag & drop: files become attachments, links / text go into the message field */
+const putText=t=>{t=(t||'').trim();if(!t)return;ta.value=ta.value?ta.value.replace(/\s*$/,' ')+t:t;ta.dispatchEvent(new Event('input'));ta.focus()};
+const dtFiles=d=>{let fs=[...(d&&d.files||[])];if(!fs.length&&d&&d.items)fs=[...d.items].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);return fs};
+const typing=t=>t&&t.closest&&t.closest('input,textarea,[contenteditable]');
+document.addEventListener('paste',e=>{
+ if(locked)return;const fs=dtFiles(e.clipboardData);
+ if(fs.length){e.preventDefault();addFiles(fs);return}
+ if(!typing(e.target)){e.preventDefault();putText(e.clipboardData&&e.clipboardData.getData('text/plain'))} // pasted with nothing focused
+});
+let ownDrag=false; // text or images dragged inside the chat itself are not "dropped in"
+addEventListener('dragstart',()=>{ownDrag=true});addEventListener('dragend',()=>{ownDrag=false});
+const dropOk=e=>{if(ownDrag||!e.dataTransfer)return false;const t=[...e.dataTransfer.types];
+ return t.includes('Files')||((t.includes('text/uri-list')||t.includes('text/plain'))&&e.target!==ta)}; // the text field takes text drops itself
+addEventListener('dragover',e=>{if(dropOk(e)){e.preventDefault();document.body.classList.add('drag')}});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
-addEventListener('drop',e=>{document.body.classList.remove('drag');if(hasFiles(e)){e.preventDefault();addFiles(e.dataTransfer.files)}});
+addEventListener('drop',e=>{document.body.classList.remove('drag');if(!dropOk(e))return;e.preventDefault();if(locked)return;
+ const d=e.dataTransfer,fs=dtFiles(d);if(fs.length){addFiles(fs);return}
+ const u=(d.getData('text/uri-list')||'').split(/\r?\n/).find(l=>l&&l[0]!=='#');putText(u||d.getData('text/plain'))});
+/* "Paste from clipboard": phones have no Ctrl+V for images. The app reads the clipboard natively (as a share);
+   browsers ask for clipboard permission */
+const mpaste=$('#mpaste'),appPaste=!!(window.BunnyApp&&BunnyApp.pasteClip);
+mpaste.hidden=!(appPaste||(navigator.clipboard&&navigator.clipboard.read));
+mpaste.onclick=async()=>{amenu.hidden=true;
+ if(appPaste){if(BunnyApp.pasteClip())takeShared();else toast('The clipboard is empty');return}
+ try{
+  const fs=[];let txt='';
+  for(const it of await navigator.clipboard.read()){
+   const t=it.types.find(x=>!x.startsWith('text/'));
+   if(t){const b=await it.getType(t);fs.push(new File([b],'clipboard-'+Date.now()+'.'+(t.split('/')[1]||'bin').split('+')[0],{type:t}))}
+   else if(it.types.includes('text/plain'))txt+=(txt?'\n':'')+await (await it.getType('text/plain')).text();
+  }
+  if(fs.length)addFiles(fs);putText(txt);
+  if(!fs.length&&!txt.trim())toast('The clipboard is empty');
+ }catch(_){toast('Could not read the clipboard. Allow clipboard access, or paste with Ctrl+V / long-press the message field.')}
+};
 
 /* ---- header actions ---- */
 async function saveNick(v){
