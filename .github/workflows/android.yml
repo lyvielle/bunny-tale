@@ -4,6 +4,9 @@ on:
 
 # Repository secrets:   GOOGLE_SERVICES_JSON (contents of google-services.json), KEYSTORE_B64 (base64 of your .jks), KEYSTORE_PASSWORD
 # Repository variable:  BUNNY_TALE_URL (e.g. https://chat.example.com)
+permissions:
+  contents: write  # create the release
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,7 +30,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
         run: gradle --no-daemon assembleRelease
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bunny-tale-apk
-          path: android/app/build/outputs/apk/release/*.apk
+      # straight to a GitHub release (no workflow artifact): v1.0.<run number>, the APK attached
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "bunny-tale-${{ github.run_number }}.apk"
+          gh release create "v1.0.${{ github.run_number }}" "bunny-tale-${{ github.run_number }}.apk" \
+            --target "${{ github.sha }}" --title "Bunny Tale app ${{ github.run_number }}" \
+            --notes "Android app built from ${{ github.sha }}. Install the .apk on the phone (from a file manager that allows installs, e.g. Xiaomi's)." --latest
