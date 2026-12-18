@@ -2067,6 +2067,10 @@ function send(){
 sendb.onclick=send;
 sendb.addEventListener('mousedown',e=>e.preventDefault()); // don't steal focus from the text field
 ta.addEventListener('input',()=>{resize();upd()});
+/* unsent text survives reloads (the fake error screen reloads the chat) for as long as the app runs; per account */
+const DK='bc_draft:'+ME.uid,saveDraft=()=>{try{const t=editing?draft:ta.value;t?sessionStorage.setItem(DK,t):sessionStorage.removeItem(DK)}catch(_){}};
+try{const t=sessionStorage.getItem(DK);if(t){ta.value=t;resize()}}catch(_){}
+addEventListener('pagehide',saveDraft);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()});
 ta.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&editing){cancelEdit();return}
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();send()}
