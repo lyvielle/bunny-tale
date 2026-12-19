@@ -1780,12 +1780,12 @@ if(GP){
 const sndOn=()=>{try{return localStorage.getItem('bc_snd')!=='0'}catch(_){return true}};
 /* Web Audio: decoded once, a fresh source per ding. An <audio> element has to seek back to replay, which the
    server's plain (non-Range) response doesn't allow, and it often stayed silent */
-const ding=!!ME.sound;let lastDing=0,actx=null,dbuf=null;
+const ding=!!ME.sound;let lastDing=0,sctx=null,dbuf=null;
 function sndCtx(){
- try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return null}
- if(actx.state!=='running')actx.resume().catch(()=>{}); // only works after a tap or key press (or in an installed app)
- if(!dbuf){dbuf=fetch(ME.sound).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>actx.decodeAudioData(b));dbuf.catch(()=>{dbuf=null})}
- return actx;
+ try{if(!sctx)sctx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return null}
+ if(sctx.state!=='running')sctx.resume().catch(()=>{}); // only works after a tap or key press (or in an installed app)
+ if(!dbuf){dbuf=fetch(ME.sound).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>sctx.decodeAudioData(b));dbuf.catch(()=>{dbuf=null})}
+ return sctx;
 }
 if(ding){
  const unlock=()=>{removeEventListener('pointerdown',unlock,true);removeEventListener('keydown',unlock,true);sndCtx()};
