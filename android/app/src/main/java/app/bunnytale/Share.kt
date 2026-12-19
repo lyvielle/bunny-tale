@@ -1,6 +1,5 @@
 package app.bunnytale
 
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,21 +32,6 @@ object ShareInbox {
         if (t.isEmpty() && uris.isEmpty()) t = i.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
         put(ctx, uris, t, i.type)
         i.action = null  // handled: not again after the activity is recreated
-        return true
-    }
-
-    /** "Paste from clipboard" in the attach menu: the clipboard goes the same way as a share. False when it is empty. */
-    fun fromClip(ctx: Context, c: ClipData?): Boolean {
-        if (c == null) return false
-        val uris = mutableListOf<Uri>()
-        val texts = mutableListOf<String>()
-        for (n in 0 until c.itemCount) {
-            val it = c.getItemAt(n)
-            val u = it.uri
-            if (u != null) uris += u else it.text?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() }?.let { t -> texts += t }
-        }
-        if (uris.isEmpty() && texts.isEmpty()) return false
-        put(ctx, uris, texts.joinToString("\n"), null)
         return true
     }
 

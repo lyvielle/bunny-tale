@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.app.DownloadManager
 import android.app.NotificationManager
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -305,10 +304,6 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun sharedDone() = ShareInbox.done()
-
-        @JavascriptInterface
-        fun pasteClip(): Boolean =  // the page then fetches it like a share (takeShared)
-            try { ShareInbox.fromClip(this@MainActivity, getSystemService(ClipboardManager::class.java).primaryClip) } catch (_: Exception) { false }
 
         @JavascriptInterface
         fun setMessages(on: Boolean) {  // remembered for a token refresh while the app is closed

@@ -10,7 +10,7 @@ It is the sibling of *Bunny Interactive* (the file-manager web client) and share
 
 - Single shared room, live updates over Server-Sent Events
 - Text with basic markdown (bold, italic, strike, inline/fenced code, quotes, lists, links)
-- Photos, videos, audio and files, voice messages (record, listen, send), share-to-app from the system share sheet, drag & drop (files, links, text), paste (Ctrl+V anywhere, or "Paste from clipboard" in the attach menu, also on phones; in the Android app also images from the keyboard's clipboard, stickers and GIFs)
+- Photos, videos, audio and files, voice messages (record, listen, send), share-to-app from the system share sheet, drag & drop (files, links, text), paste (Ctrl+V anywhere or the phone keyboard's paste; in the Android app also images from the keyboard's clipboard, stickers and GIFs)
 - GIF picker with GIPHY and/or Klipy (optional, per-user choice)
 - Search over all messages, jump to any message (older ones are loaded on demand)
 - Edit your own messages (button, or long-press on mobile); edited messages are marked
