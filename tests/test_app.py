@@ -96,6 +96,9 @@ class Browser(unittest.TestCase):
         def wsgi(env, start):  # the browser gets the test session without a login
             if cls.cookie.get("v"):
                 env["HTTP_COOKIE"] = cls.cookie["v"]
+            if env["PATH_INFO"] == "/events":  # the live stream never ends, and Chrome's virtual time waits for open requests
+                start("204 No Content", [])
+                return [b""]
             return A.app(env, start)
 
         cls.srv = make_server("127.0.0.1", 0, wsgi, threaded=True)
@@ -110,7 +113,7 @@ class Browser(unittest.TestCase):
         self.cookie["v"] = cookies
         prof = tempfile.mkdtemp(dir=TMP)
         r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--mute-audio",
-                            f"--user-data-dir={prof}", "--enable-logging=stderr", "--v=0", "--timeout=6000",
+                            f"--user-data-dir={prof}", "--enable-logging=stderr", "--v=0", "--virtual-time-budget=10000",
                             "--dump-dom", self.base + path], capture_output=True, text=True, timeout=90)
         errs = [l for l in r.stderr.splitlines() if "CONSOLE" in l and "Uncaught" in l]
         self.assertEqual(errs, [], f"{path}: errors in the page")
