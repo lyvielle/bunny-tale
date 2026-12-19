@@ -1778,20 +1778,23 @@ if(GP){
 /* ---- link previews: cards from the server, players only after a tap ---- */
 /* ---- message sound (this device only; plays for messages from others while the app is open) ---- */
 const sndOn=()=>{try{return localStorage.getItem('bc_snd')!=='0'}catch(_){return true}};
-const ding=ME.sound?new Audio(ME.sound):null;let lastDing=0;
+/* Web Audio: decoded once, a fresh source per ding. An <audio> element has to seek back to replay, which the
+   server's plain (non-Range) response doesn't allow, and it often stayed silent */
+const ding=!!ME.sound;let lastDing=0,actx=null,dbuf=null;
+function sndCtx(){
+ try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){return null}
+ if(actx.state!=='running')actx.resume().catch(()=>{}); // only works after a tap or key press (or in an installed app)
+ if(!dbuf){dbuf=fetch(ME.sound).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>actx.decodeAudioData(b));dbuf.catch(()=>{dbuf=null})}
+ return actx;
+}
 if(ding){
- ding.preload='auto';ding.volume=.45;
- const unlock=()=>{ // browsers only allow sound after a first tap or key press
-  removeEventListener('pointerdown',unlock,true);removeEventListener('keydown',unlock,true);
-  ding.muted=true;const p=ding.play();
-  if(p&&p.then)p.then(()=>{ding.pause();ding.currentTime=0;ding.muted=false}).catch(()=>{ding.muted=false});else ding.muted=false;
- };
+ const unlock=()=>{removeEventListener('pointerdown',unlock,true);removeEventListener('keydown',unlock,true);sndCtx()};
  addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
 }
 function playDing(force){
  if(!ding||(!force&&(!sndOn()||Date.now()-lastDing<800)))return;
- lastDing=Date.now();
- try{ding.currentTime=0;const p=ding.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}
+ lastDing=Date.now();const c=sndCtx();if(!c)return;
+ dbuf.then(b=>{const s=c.createBufferSource(),g=c.createGain();g.gain.value=.45;s.buffer=b;s.connect(g).connect(c.destination);s.start()}).catch(()=>{});
 }
 const pvOn=()=>{try{return localStorage.getItem('bc_pv')!=='0'}catch(_){return true}};
 const pvCol=()=>{try{return localStorage.getItem('bc_pvc')==='1'}catch(_){return false}};
