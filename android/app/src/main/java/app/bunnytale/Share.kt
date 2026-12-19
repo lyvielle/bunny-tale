@@ -51,7 +51,7 @@ object ShareInbox {
         return true
     }
 
-    private fun put(ctx: Context, uris: List<Uri>, t: String, type: String?) {
+    fun put(ctx: Context, uris: List<Uri>, t: String, type: String?) {
         items = uris.distinct().take(10).map { Item(it, nameOf(ctx, it), ctx.contentResolver.getType(it) ?: type?.takeIf { m -> '*' !in m } ?: "application/octet-stream") }
         text = t
         fresh = true

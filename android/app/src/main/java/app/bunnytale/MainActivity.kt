@@ -19,6 +19,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
@@ -43,6 +45,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.messaging.FirebaseMessaging
@@ -60,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private var full: View? = null  // a video in full screen
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var pendingDl: (() -> Unit)? = null  // Android 8/9: a download waiting for the storage permission
+    private var kbContent: InputContentInfoCompat? = null  // keyboard image: its read permission lasts until released
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> deliverFiles(r.resultCode, r.data) }
     // "Attach media": the system photo / video picker only (falls back to the document picker on old phones)
     private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { deliverUris(it) }
@@ -68,7 +74,15 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        web = WebView(this)
+        // the keyboard only offers pasting / inserting images into fields that declare image types (WebView's don't)
+        web = object : WebView(this) {
+            @Suppress("DEPRECATION")
+            override fun onCreateInputConnection(a: EditorInfo): InputConnection? {
+                val ic = super.onCreateInputConnection(a) ?: return null
+                EditorInfoCompat.setContentMimeTypes(a, arrayOf("image/*", "video/*"))
+                return InputConnectionCompat.createWrapper(ic, a) { info, flags, _ -> keyboardContent(info, flags) }
+            }
+        }
         setContentView(web)
         with(web.settings) {
             javaScriptEnabled = true
@@ -140,6 +154,19 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         if (ShareInbox.take(this, i)) web.evaluateJavascript("window.__shared&&window.__shared()", null)
+    }
+
+    /** An image from the keyboard (clipboard paste, stickers, GIFs) is attached like a share. Called on the IME thread. */
+    private fun keyboardContent(info: InputContentInfoCompat, flags: Int): Boolean {
+        if (flags and InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION != 0)
+            try { info.requestPermission() } catch (_: Exception) { return false }
+        runOnUiThread {
+            kbContent?.releasePermission()
+            kbContent = info
+            ShareInbox.put(applicationContext, listOf(info.contentUri), "", info.description.getMimeType(0))
+            web.evaluateJavascript("window.__shared&&window.__shared()", null)
+        }
+        return true
     }
 
     private fun exitFull() {
