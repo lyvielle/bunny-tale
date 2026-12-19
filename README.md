@@ -108,6 +108,18 @@ Put it behind a reverse proxy with HTTPS: service worker, microphone access, pus
 | `icons/` | PWA icons (`icon-192.png`, `icon-512.png`, `icon-maskable.png`, `favicon.ico`) |
 | `Dockerfile`, `docker-compose.yml` | Container build and example deployment |
 | `requirements.txt` | Flask, requests, gunicorn, cryptography |
+| `tests/` | Smoke tests (below) |
+| `.githooks/pre-push` | Runs the tests before a push |
+
+### Tests
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+git config core.hooksPath .githooks   # once per clone: a push is cancelled when the tests fail
+```
+
+They need no Bunny server (temporary database, fake signed-in session) and check that every page renders, a message can be sent and read, every script parses (`node --check`), and the chat, the fake error screen and the login page load in headless Chrome without errors, with the chat showing its messages. Without Chrome the browser tests are skipped (`CHROME=/path/to/chrome` to point at one). GitHub Actions runs the same tests on every push (`.github/workflows/tests.yml`).
 
 ## Security notes
 

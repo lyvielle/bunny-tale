@@ -1,0 +1,138 @@
+"""Smoke tests: the server starts, every page renders, every script parses, and the chat loads in a real browser
+without errors. Run: python -m unittest discover -s tests   (needs requirements.txt, node; Chrome for the browser test)
+
+No Bunny server is needed: BUNNY_API points nowhere, the master key is set directly and the session is made in memory.
+"""
+import os, re, sys, json, shutil, secrets, subprocess, tempfile, threading, time, unittest, logging
+
+TMP = tempfile.mkdtemp(prefix="bunnytale-test-")
+os.environ.update(DATA_DIR=TMP, HWID_SALT="test", SECRET_KEY="test", AUTOWIPE_HOURS="0",
+                  BUNNY_API="http://127.0.0.1:9", FCM_SERVICE_ACCOUNT="")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import app as A  # noqa: E402
+
+logging.getLogger("werkzeug").setLevel(logging.ERROR)  # no request log in the output
+A._master = os.urandom(32)  # instead of the key file on Bunny
+A.check_db(A._master)
+EMAIL = "tester@example.com"
+CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, (
+    "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"))), None)
+
+
+def new_sid():
+    sid = secrets.token_hex(16)
+    now = time.time()
+    A.SESS[sid] = {"email": EMAIL, "name": "tester", "last": now, "chk": now, "stay": True}
+    return sid
+
+
+def client(sid=None, gate=False):
+    c = A.app.test_client()
+    if sid:
+        with c.session_transaction() as s:
+            s["sid"] = sid
+    if gate:
+        c.set_cookie("bc_gw", "1")
+    return c
+
+
+def inline_scripts(html):
+    return [s for a, s in re.findall(r"<script([^>]*)>(.*?)</script>", html, re.S) if "src=" not in a and s.strip()]
+
+
+def node_check(test, name, js):
+    with tempfile.NamedTemporaryFile("w", suffix=".js", dir=TMP, delete=False) as f:
+        f.write(js)
+    r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True)
+    test.assertEqual(r.returncode, 0, f"{name} does not parse:\n{r.stderr}")
+
+
+class Pages(unittest.TestCase):
+    def test_signed_out(self):
+        c = client()
+        self.assertEqual(c.get("/").status_code, 302)
+        for u in ("/login", "/offline", "/manifest.webmanifest", "/sw.js", "/app.js", "/icon-192.png", "/favicon.ico"):
+            self.assertEqual(c.get(u).status_code, 200, u)
+
+    def test_chat_page(self):
+        r = client(new_sid()).get("/")
+        self.assertEqual(r.status_code, 200)
+        me = json.loads(re.search(r"window\.ME=(\{.*?\});window\.IC", r.text).group(1))
+        self.assertEqual(me["uid"], A.uid_of(EMAIL))
+
+    def test_gate_page(self):
+        r = client(new_sid(), gate=True).get("/")
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("Bad Gateway", r.text)
+
+    def test_send_and_read(self):
+        c = client(new_sid())
+        self.assertEqual(c.post("/send", json={"text": "hello from the tests"}).status_code, 200)
+        self.assertIn("hello from the tests", [m.get("t") for m in c.get("/messages").get_json()["msgs"]])
+
+
+class Scripts(unittest.TestCase):
+    """Syntax of everything the browser runs (node catches duplicate let/const, which esprima did not)."""
+
+    def test_parse(self):
+        c, sid = client(), new_sid()
+        node_check(self, "/app.js", c.get("/app.js").text)
+        node_check(self, "/sw.js", c.get("/sw.js").text)
+        pages = {"/login": client(), "/offline": client(), "chat": client(sid), "gate": client(sid, gate=True)}
+        for name, cl in pages.items():
+            for i, js in enumerate(inline_scripts(cl.get("/" if name in ("chat", "gate") else name).text)):
+                node_check(self, f"{name} inline script {i}", js)
+
+
+@unittest.skipUnless(CHROME and shutil.which("node"), "no Chrome found (set CHROME=/path/to/chrome)")
+class Browser(unittest.TestCase):
+    """Loads pages in headless Chrome and fails on any uncaught error, e.g. a script that stops the chat from loading."""
+
+    @classmethod
+    def setUpClass(cls):
+        from werkzeug.serving import make_server
+        cls.cookie = {}
+
+        def wsgi(env, start):  # the browser gets the test session without a login
+            if cls.cookie.get("v"):
+                env["HTTP_COOKIE"] = cls.cookie["v"]
+            return A.app(env, start)
+
+        cls.srv = make_server("127.0.0.1", 0, wsgi, threaded=True)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.srv.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+
+    def load(self, path, cookies=""):
+        self.cookie["v"] = cookies
+        prof = tempfile.mkdtemp(dir=TMP)
+        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--mute-audio",
+                            f"--user-data-dir={prof}", "--enable-logging=stderr", "--v=0", "--timeout=6000",
+                            "--dump-dom", self.base + path], capture_output=True, text=True, timeout=90)
+        errs = [l for l in r.stderr.splitlines() if "CONSOLE" in l and "Uncaught" in l]
+        self.assertEqual(errs, [], f"{path}: errors in the page")
+        return r.stdout
+
+    def session_cookie(self, sid):
+        return A.app.config["SESSION_COOKIE_NAME"] + "=" + A.app.session_interface.get_signing_serializer(A.app).dumps({"sid": sid})
+
+    def test_chat_loads(self):
+        sid = new_sid()
+        client(sid).post("/send", json={"text": "browser smoke test"})
+        dom = self.load("/", self.session_cookie(sid))
+        self.assertIn("browser smoke test", dom, "the chat did not render its messages")
+
+    def test_gate_and_login(self):
+        self.load("/", self.session_cookie(new_sid()) + "; bc_gw=1")
+        self.load("/login")
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
