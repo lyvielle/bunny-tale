@@ -1434,7 +1434,10 @@ body.drag #drop{display:grid}
 .lbc{position:absolute;top:calc(18px + env(safe-area-inset-top));left:16px;z-index:2;padding:3px 10px;border-radius:99px;background:#000a;color:#fff;font-size:14px}
 .lbp,.lbn{position:absolute;top:50%;z-index:2;transform:translateY(-50%);background:#000a}.lbp{left:12px}.lbn{right:12px}.lbp svg{transform:rotate(90deg)}.lbn svg{transform:rotate(-90deg)}
 @media(pointer:coarse){.lbp,.lbn{display:none}} /* phones swipe */
-.btn.ghost.gtog[aria-pressed=true]{background:var(--acc);border-color:transparent;color:#fff}
+.gopt{display:flex;align-items:center;gap:8px;width:max-content;margin:-2px 2px 10px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}.gopt:has(input:checked){color:var(--text)}
+.gopt input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;flex:none;width:18px;height:18px;margin:0;padding:0;background:transparent;transition:none;border:2px solid #52525b;border-radius:50%;cursor:pointer}.gopt input:focus{box-shadow:none}
+.gopt input:checked{background:var(--acc);border-color:var(--acc)}.gopt input:checked::after{content:'';width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.gopt input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .lbx{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;background:#000a}
 .sysrow{display:flex;justify-content:center;align-items:center;gap:6px;margin:12px 0;color:var(--mute);font-size:13px;text-align:center}
 .sysrow svg{width:15px;height:15px;color:#f59e0b}.sysrow .tm{opacity:.65;font-size:12px}
@@ -2049,12 +2052,12 @@ function setReply(m){
   rbar.appendChild(b);rbar.appendChild(x);if(!locked)ta.focus({preventScroll:true});
  }
 }
-const grpb=el('button','btn ghost sm gtog');grpb.type='button';grpb.appendChild(svg('image'));grpb.appendChild(document.createTextNode('Group photos'));
-grpb.title='Send the photos as one group to swipe through, instead of one below the other';
-grpb.onclick=()=>{grp=!grp;upd()};pendEl.appendChild(grpb);
+/* under the attachments once there are 2+ photos: send them as one group of cards instead of one below the other */
+const gopt=el('label','gopt'),gcb=el('input');gcb.type='checkbox';gopt.hidden=true;
+gopt.appendChild(gcb);gopt.appendChild(document.createTextNode('Grouped photos'));gcb.onchange=()=>{grp=gcb.checked};pendEl.after(gopt);
 function upd(){
  pendEl.hidden=!pend.length;
- grpb.hidden=pend.filter(p=>p.img&&!p.err).length<2;grpb.setAttribute('aria-pressed',String(grp));
+ gopt.hidden=pend.filter(p=>p.img&&!p.err).length<2;gcb.checked=grp;
  const up=pend.some(p=>!p.ref&&!p.err);
  sendb.disabled=editing?(locked||busy||!(ta.value.trim()||editing.empty)):(locked||up||!(ta.value.trim()||pend.some(p=>p.ref)));
 }
