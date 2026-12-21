@@ -1429,8 +1429,9 @@ textarea:disabled{opacity:.45;cursor:not-allowed}
 .chip .del,.rbar .del{background:transparent;border:0;color:inherit;opacity:.6;cursor:pointer;padding:4px;display:inline-flex;border-radius:6px}.chip .del:hover,.rbar .del:hover{opacity:1}
 #drop{position:fixed;inset:0;background:#000c;display:none;place-items:center;font-size:20px;border:2px dashed var(--acc);z-index:40;pointer-events:none}
 body.drag #drop{display:grid}
-.lb{position:fixed;inset:0;background:#000e;z-index:70;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.lb{position:fixed;inset:0;background:#000c;z-index:70;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .lb img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;max-height:none;cursor:grab;will-change:transform}.lb img:active{cursor:grabbing}
+.lb.anim img{transition:transform .23s ease-out}
 .lbc{position:absolute;top:calc(18px + env(safe-area-inset-top));left:16px;z-index:2;padding:3px 10px;border-radius:99px;background:#000a;color:#fff;font-size:14px}
 .lbp,.lbn{position:absolute;top:50%;z-index:2;transform:translateY(-50%);background:#000a}.lbp{left:12px}.lbn{right:12px}.lbp svg{transform:rotate(90deg)}.lbn svg{transform:rotate(-90deg)}
 @media(pointer:coarse){.lbp,.lbn{display:none}} /* phones swipe */
@@ -1555,45 +1556,55 @@ function confirmBox(title,text,ok,cls){
  });
 }
 
-/* ---- image viewer: wheel zoom at the cursor, drag to move, double-click, pinch; a photo group swipes (arrows / keys on desktop) ---- */
+/* ---- image viewer: wheel zoom at the cursor, drag to move, double-click, pinch. A photo group is a strip:
+   the neighbours sit beside the current photo and follow the drag; a short drag springs back (arrows / keys on desktop) ---- */
 function lightbox(url,name,list,at){
- list=list||[{url,n:name||''}];let cur=at||0,cnt=null;
- const o=el('div','lb'),i=el('img'),x=el('button','btn ghost sm lbx');x.type='button';x.appendChild(svg('x'));
- o.appendChild(i);o.appendChild(x);
- if(list.length>1){cnt=el('div','lbc');o.appendChild(cnt);
-  for(const [c,d] of [['lbp',-1],['lbn',1]]){const b=el('button','btn ghost sm '+c);b.type='button';b.appendChild(svg('chev'));b.onclick=()=>go(cur+d);o.appendChild(b)}}
+ list=list||[{url,n:name||''}];let cur=at||0,cnt=null,pv=null,nx=null;
+ const o=el('div','lb ld'),x=el('button','btn ghost sm lbx'),last=list.length-1,GAP=24,R=14;x.type='button';x.appendChild(svg('x'));
+ let s=1,fit=1,tx=0,ty=0,drag=0,moved=0,pd=0,multi=false,busy=false,vx=0,lt=0,t0=null;const P=new Map();
+ const W=()=>o.clientWidth,H=()=>o.clientHeight,fitOf=q=>Math.min(1,W()*.9/q.nw,H()*.86/q.nh); // a margin all around, like a card
+ // every photo loads at once (the group's cards already have most of them cached), so swiping never waits
+ const S=list.map((it,k)=>{const q={i:el('img'),nw:0,nh:0,k};q.i.draggable=false;q.i.dataset.n=it.n;
+  q.i.onload=()=>{q.nw=q.i.naturalWidth;q.nh=q.i.naturalHeight;q.i.style.width=q.nw+'px';q.i.style.height=q.nh+'px';if(k===cur)center();else place()};
+  q.i.onerror=()=>{if(k===cur)o.classList.remove('ld')};
+  q.i.src=it.url;o.appendChild(q.i);return q});
+ o.appendChild(x);
+ if(last){cnt=el('div','lbc');o.appendChild(cnt);
+  [pv,nx]=[['lbp',-1],['lbn',1]].map(([c,d])=>{const b=el('button','btn ghost sm '+c);b.type='button';b.appendChild(svg('chev'));b.onclick=()=>go(cur+d);o.appendChild(b);return b})}
  document.body.appendChild(o);
- let s=1,fit=1,tx=0,ty=0,nw=0,nh=0,moved=0,pd=0,sx=0,sy=0,multi=false;const P=new Map();
- const gal=()=>list.length>1&&s<=fit*1.05; // not zoomed in: a horizontal drag switches photos
- const apply=()=>{i.style.transform='translate('+tx+'px,'+ty+'px) scale('+s+')'};
- const clamp=()=>{const W=o.clientWidth,H=o.clientHeight,w=nw*s,h=nh*s,m=60;
-  tx=w<=W?(W-w)/2:Math.min(Math.max(tx,W-w-m),m);ty=h<=H?(H-h)/2:Math.min(Math.max(ty,H-h-m),m)};
- const center=()=>{const W=o.clientWidth,H=o.clientHeight;fit=Math.min(1,W*.96/nw,H*.94/nh);s=fit;tx=(W-nw*s)/2;ty=(H-nh*s)/2;apply()};
- const zoomAt=(cx,cy,ns)=>{ns=Math.min(Math.max(ns,fit),Math.max(fit,1)*8);const r=ns/s;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;s=ns;clamp();apply()};
+ const gal=()=>last>0&&s<=fit*1.05; // not zoomed in: a horizontal drag moves the strip
+ const put=(q,x,y,sc)=>{q.i.style.transform='translate('+x+'px,'+y+'px) scale('+sc+')';q.i.style.borderRadius=R/sc+'px'};
+ const place=()=>S.forEach(q=>{const d=q.k-cur;q.i.hidden=Math.abs(d)>1;if(d&&q.nw){const f=fitOf(q);put(q,(W()-q.nw*f)/2+d*(W()+GAP)+drag,(H()-q.nh*f)/2,f)}});
+ const apply=()=>{const c=S[cur];if(c.nw)put(c,tx+drag,ty,s);place()};
+ const clamp=()=>{const c=S[cur],w=c.nw*s,h=c.nh*s,m=60;
+  tx=w<=W()?(W()-w)/2:Math.min(Math.max(tx,W()-w-m),m);ty=h<=H()?(H()-h)/2:Math.min(Math.max(ty,H()-h-m),m)};
+ const center=()=>{const c=S[cur];o.classList.toggle('ld',!c.nw);if(cnt){cnt.textContent=(cur+1)+' / '+list.length;pv.disabled=!cur;nx.disabled=cur===last}
+  if(!c.nw){place();return}fit=fitOf(c);s=fit;tx=(W()-c.nw*s)/2;ty=(H()-c.nh*s)/2;apply()};
+ const zoomAt=(cx,cy,ns)=>{if(!S[cur].nw)return;ns=Math.min(Math.max(ns,fit),Math.max(fit,1)*8);const r=ns/s;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;s=ns;clamp();apply()};
+ const settle=dir=>{ // dir 1 / -1: slide to the next / previous photo, 0: spring back
+  busy=true;o.classList.add('anim');drag=-dir*(W()+GAP);apply();
+  setTimeout(()=>{o.classList.remove('anim');cur+=dir;drag=0;busy=false;center()},230)};
+ const go=n=>{if(!busy&&n>=0&&n<=last&&n!==cur){if(s>fit*1.05)center();settle(n-cur)}};
  const pos=e=>{const r=o.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
  const k=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='ArrowRight')go(cur+1)},close=()=>{o.remove();removeEventListener('keydown',k);removeEventListener('resize',onr)};
- const onr=()=>{if(nw){const z=s/fit;center();if(z>1.001)zoomAt(o.clientWidth/2,o.clientHeight/2,fit*z)}};
- const show=()=>{const it=list[cur];nw=0;o.classList.add('ld');i.style.visibility='hidden';i.dataset.n=it.n;i.src=it.url;if(cnt)cnt.textContent=(cur+1)+' / '+list.length};
- const go=n=>{if(n>=0&&n<list.length&&n!==cur){cur=n;show()}};
- i.draggable=false;
- i.onload=()=>{o.classList.remove('ld');i.style.visibility='';nw=i.naturalWidth;nh=i.naturalHeight;i.style.width=nw+'px';i.style.height=nh+'px';center()};
- i.onerror=()=>o.classList.remove('ld');
- show();
- o.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=pos(e),d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(cx,cy,s*Math.exp(-d*.0015))},{passive:false});
- i.addEventListener('dblclick',e=>{const [cx,cy]=pos(e);if(s>fit*1.05){center()}else zoomAt(cx,cy,Math.max(fit*2.5,1))});
- o.addEventListener('pointerdown',e=>{if(e.target.closest('.lbx,.lbp,.lbn'))return;o.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
-  if(P.size===1){sx=e.clientX;sy=e.clientY;multi=false}
-  if(P.size===2){multi=true;const [a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
+ const onr=()=>{if(S[cur].nw){const z=s/fit;center();if(z>1.001)zoomAt(W()/2,H()/2,fit*z)}else place()};
+ center();
+ o.addEventListener('wheel',e=>{e.preventDefault();if(busy)return;const [cx,cy]=pos(e),d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(cx,cy,s*Math.exp(-d*.0015))},{passive:false});
+ o.addEventListener('dblclick',e=>{if(busy||e.target.closest('button'))return;const [cx,cy]=pos(e);if(s>fit*1.05)center();else zoomAt(cx,cy,Math.max(fit*2.5,1))});
+ o.addEventListener('pointerdown',e=>{if(busy||e.target.closest('.lbx,.lbp,.lbn'))return;o.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+  if(P.size===1){multi=false;vx=0;lt=e.timeStamp;t0=e.target} // before the capture: later events all target the backdrop
+  if(P.size===2){multi=true;if(drag){drag=0;apply()}const [a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
  o.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;
   if(P.size===2){p.x=e.clientX;p.y=e.clientY;const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=o.getBoundingClientRect();
-   if(pd)zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,s*d/pd);pd=d;moved=99;return}
+   if(pd)zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,s*d/pd);pd=d;return}
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
-  if(gal()&&!multi){tx+=dx;apply();return}
+  if(gal()&&!multi){const end=(cur===0&&drag+dx>0)||(cur===last&&drag+dx<0); // nothing beyond the ends: it only gives a little
+   drag+=end?dx*.35:dx;vx=dx/Math.max(1,e.timeStamp-lt);lt=e.timeStamp;apply();return}
   tx+=dx;ty+=dy;clamp();apply()});
  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(P.size)return;
-  if(gal()&&!multi&&moved>=5){const dx=e.clientX-sx;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(e.clientY-sy))go(cur+(dx<0?1:-1));if(nw)center();return}
-  if(moved<5&&e.target===o)close()};
- o.addEventListener('pointerup',up);o.addEventListener('pointercancel',e=>P.delete(e.pointerId));
+  if(drag){const dir=drag<-W()*.2||vx<-.5?1:drag>W()*.2||vx>.5?-1:0;settle(cur+dir<0||cur+dir>last?0:dir);return}
+  if(moved<5&&t0===o)close()}; // a tap beside the photo closes, a tap on it does not (double-click zooms)
+ o.addEventListener('pointerup',up);o.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size&&drag)settle(0)});
  x.onclick=close;addEventListener('keydown',k);addEventListener('resize',onr);
 }
 
