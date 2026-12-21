@@ -36,6 +36,10 @@ def client(sid=None, gate=False):
     return c
 
 
+def pics(n):  # attachment references as the upload route makes them (the files themselves are not needed)
+    return [{"ref": f"bc-{secrets.token_hex(12)}.jpg", "name": f"p{i}.jpg", "size": 1} for i in range(n)]
+
+
 def inline_scripts(html):
     return [s for a, s in re.findall(r"<script([^>]*)>(.*?)</script>", html, re.S) if "src=" not in a and s.strip()]
 
@@ -69,6 +73,14 @@ class Pages(unittest.TestCase):
         c = client(new_sid())
         self.assertEqual(c.post("/send", json={"text": "hello from the tests"}).status_code, 200)
         self.assertIn("hello from the tests", [m.get("t") for m in c.get("/messages").get_json()["msgs"]])
+
+    def test_photo_group(self):
+        c = client(new_sid())
+        g = c.post("/send", json={"text": "grouped", "media": pics(3), "grp": True}).get_json()
+        one = c.post("/send", json={"text": "one photo", "media": pics(1), "grp": True}).get_json()
+        plain = c.post("/send", json={"text": "separate", "media": pics(2)}).get_json()
+        self.assertEqual((g["gr"], one["gr"], plain["gr"]), (1, None, None))
+        self.assertEqual({m["id"]: m.get("gr") for m in c.get("/messages").get_json()["msgs"]}[g["id"]], 1)
 
 
 class Scripts(unittest.TestCase):
@@ -125,8 +137,12 @@ class Browser(unittest.TestCase):
     def test_chat_loads(self):
         sid = new_sid()
         client(sid).post("/send", json={"text": "browser smoke test"})
+        client(sid).post("/send", json={"media": pics(3), "grp": True})
+        client(sid).post("/send", json={"media": pics(1)})
         dom = self.load("/", self.session_cookie(sid))
         self.assertIn("browser smoke test", dom, "the chat did not render its messages")
+        self.assertIn('class="att grp"', dom, "a photo group was not rendered")
+        self.assertIn("1/3", dom)
 
     def test_gate_and_login(self):
         self.load("/", self.session_cookie(new_sid()) + "; bc_gw=1")

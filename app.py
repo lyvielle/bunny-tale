@@ -504,7 +504,7 @@ def open_row(m, row, nk):
     except (InvalidTag, ValueError):
         return None
     return {"id": id_, "ts": ts, "u": uid, "s": nk.get(uid) or p.get("s", ""), "t": p.get("t", ""),
-            "a": p.get("a", []), "r": p.get("r"), "g": p.get("g"), "e": p.get("e"), "x": p.get("x")}
+            "a": p.get("a", []), "r": p.get("r"), "g": p.get("g"), "e": p.get("e"), "x": p.get("x"), "gr": p.get("gr")}
 
 
 def quote_of(m, rid, nk):
@@ -1346,6 +1346,13 @@ body.chatpg{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overf
 @keyframes fl{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px #8b5cf688}}.flash .bub{animation:fl 1.2s}
 .att img,.att video{display:block;max-width:100%;max-height:320px;border-radius:10px;margin:2px 0 6px;background:#000}.att img{cursor:zoom-in}
 .att audio{display:block;width:280px;max-width:100%;min-width:200px;height:40px;margin:2px 0 6px}
+.ld::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-15px 0 0 -15px;border:3px solid #3f3f46;border-top-color:#d4d4d8;border-radius:50%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.att.ld{position:relative;width:260px;max-width:100%;height:190px;border-radius:10px;margin:2px 0 6px;background:#1f1f23}.att.ld>img,.att.ld>video{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.grp{position:relative;width:300px;max-width:100%;margin:2px 0 6px}
+.gsc{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:10px}.gsc::-webkit-scrollbar{display:none}
+.gc{position:relative;flex:0 0 88%;height:280px;scroll-snap-align:start;border-radius:10px;overflow:hidden;background:#1f1f23}
+.att .gc img{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover}.gc.ld img{opacity:0}
+.gn{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:#000b;color:#fff;font-size:12px;pointer-events:none}.gn svg{width:13px;height:13px}
 .fchip{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0000002e;color:inherit!important;text-decoration:none;margin:2px 0 6px;min-width:0}
 .fchip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fchip .sz{font-size:12px;opacity:.7;flex:none}
 .pvbox:empty{height:1px}
@@ -1421,6 +1428,10 @@ textarea:disabled{opacity:.45;cursor:not-allowed}
 body.drag #drop{display:grid}
 .lb{position:fixed;inset:0;background:#000e;z-index:70;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .lb img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;max-height:none;cursor:grab;will-change:transform}.lb img:active{cursor:grabbing}
+.lbc{position:absolute;top:calc(18px + env(safe-area-inset-top));left:16px;z-index:2;padding:3px 10px;border-radius:99px;background:#000a;color:#fff;font-size:14px}
+.lbp,.lbn{position:absolute;top:50%;z-index:2;transform:translateY(-50%);background:#000a}.lbp{left:12px}.lbn{right:12px}.lbp svg{transform:rotate(90deg)}.lbn svg{transform:rotate(-90deg)}
+@media(pointer:coarse){.lbp,.lbn{display:none}} /* phones swipe */
+.btn.ghost.gtog[aria-pressed=true]{background:var(--acc);border-color:transparent;color:#fff}
 .lbx{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;background:#000a}
 .sysrow{display:flex;justify-content:center;align-items:center;gap:6px;margin:12px 0;color:var(--mute);font-size:13px;text-align:center}
 .sysrow svg{width:15px;height:15px;color:#f59e0b}.sysrow .tm{opacity:.65;font-size:12px}
@@ -1508,7 +1519,7 @@ const ME=window.ME,IC=window.IC,JH={'Content-Type':'application/json'};
 const amenu=$('#amenu'),gifp=$('#gifp'),gifq=$('#gifq'),gifg=$('#gifg'),gifin=$('#gifin'),gifmsg=$('#gifmsg'),GS=ME.gif||{},GPS=['giphy','klipy'].filter(p=>GS[p]),GP=GPS.length>0;
 const rows=new Map();
 let editing=null,draft='',outbox=[],flushing=false,flushTimer=0,flushWait=3000,lp={t:0,x:0,y:0,on:false};const pendRows=new Map();
-let oldest=0,stick=true,busy=false,opened=false,pend=[],reconnecting=false,reply=null,locked=false,lockTimer=null,es=null,lastEv=Date.now(),kbd=false,wasOpen=false;
+let grp=false,oldest=0,stick=true,busy=false,opened=false,pend=[],reconnecting=false,reply=null,locked=false,lockTimer=null,es=null,lastEv=Date.now(),kbd=false,wasOpen=false;
 const vv=()=>window.visualViewport?visualViewport.height:innerHeight;
 let vvMax=vv(),vvW=innerWidth;
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
@@ -1538,31 +1549,44 @@ function confirmBox(title,text,ok,cls){
  });
 }
 
-/* ---- image viewer: wheel zoom at the cursor, drag to move, double-click, pinch ---- */
-function lightbox(url,name){
+/* ---- image viewer: wheel zoom at the cursor, drag to move, double-click, pinch; a photo group swipes (arrows / keys on desktop) ---- */
+function lightbox(url,name,list,at){
+ list=list||[{url,n:name||''}];let cur=at||0,cnt=null;
  const o=el('div','lb'),i=el('img'),x=el('button','btn ghost sm lbx');x.type='button';x.appendChild(svg('x'));
- o.appendChild(i);o.appendChild(x);document.body.appendChild(o);
- let s=1,fit=1,tx=0,ty=0,nw=0,nh=0,moved=0,pd=0;const P=new Map();
+ o.appendChild(i);o.appendChild(x);
+ if(list.length>1){cnt=el('div','lbc');o.appendChild(cnt);
+  for(const [c,d] of [['lbp',-1],['lbn',1]]){const b=el('button','btn ghost sm '+c);b.type='button';b.appendChild(svg('chev'));b.onclick=()=>go(cur+d);o.appendChild(b)}}
+ document.body.appendChild(o);
+ let s=1,fit=1,tx=0,ty=0,nw=0,nh=0,moved=0,pd=0,sx=0,sy=0,multi=false;const P=new Map();
+ const gal=()=>list.length>1&&s<=fit*1.05; // not zoomed in: a horizontal drag switches photos
  const apply=()=>{i.style.transform='translate('+tx+'px,'+ty+'px) scale('+s+')'};
  const clamp=()=>{const W=o.clientWidth,H=o.clientHeight,w=nw*s,h=nh*s,m=60;
   tx=w<=W?(W-w)/2:Math.min(Math.max(tx,W-w-m),m);ty=h<=H?(H-h)/2:Math.min(Math.max(ty,H-h-m),m)};
  const center=()=>{const W=o.clientWidth,H=o.clientHeight;fit=Math.min(1,W*.96/nw,H*.94/nh);s=fit;tx=(W-nw*s)/2;ty=(H-nh*s)/2;apply()};
  const zoomAt=(cx,cy,ns)=>{ns=Math.min(Math.max(ns,fit),Math.max(fit,1)*8);const r=ns/s;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;s=ns;clamp();apply()};
  const pos=e=>{const r=o.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
- const k=e=>{if(e.key==='Escape')close()},close=()=>{o.remove();removeEventListener('keydown',k);removeEventListener('resize',onr)};
+ const k=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='ArrowRight')go(cur+1)},close=()=>{o.remove();removeEventListener('keydown',k);removeEventListener('resize',onr)};
  const onr=()=>{if(nw){const z=s/fit;center();if(z>1.001)zoomAt(o.clientWidth/2,o.clientHeight/2,fit*z)}};
- i.draggable=false;i.dataset.n=name||'';
- i.onload=()=>{nw=i.naturalWidth;nh=i.naturalHeight;i.style.width=nw+'px';i.style.height=nh+'px';center()};
- i.src=url;
+ const show=()=>{const it=list[cur];nw=0;o.classList.add('ld');i.style.visibility='hidden';i.dataset.n=it.n;i.src=it.url;if(cnt)cnt.textContent=(cur+1)+' / '+list.length};
+ const go=n=>{if(n>=0&&n<list.length&&n!==cur){cur=n;show()}};
+ i.draggable=false;
+ i.onload=()=>{o.classList.remove('ld');i.style.visibility='';nw=i.naturalWidth;nh=i.naturalHeight;i.style.width=nw+'px';i.style.height=nh+'px';center()};
+ i.onerror=()=>o.classList.remove('ld');
+ show();
  o.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=pos(e),d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(cx,cy,s*Math.exp(-d*.0015))},{passive:false});
  i.addEventListener('dblclick',e=>{const [cx,cy]=pos(e);if(s>fit*1.05){center()}else zoomAt(cx,cy,Math.max(fit*2.5,1))});
- o.addEventListener('pointerdown',e=>{if(e.target.closest('.lbx'))return;o.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
-  if(P.size===2){const [a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
+ o.addEventListener('pointerdown',e=>{if(e.target.closest('.lbx,.lbp,.lbn'))return;o.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+  if(P.size===1){sx=e.clientX;sy=e.clientY;multi=false}
+  if(P.size===2){multi=true;const [a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
  o.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;
   if(P.size===2){p.x=e.clientX;p.y=e.clientY;const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=o.getBoundingClientRect();
    if(pd)zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,s*d/pd);pd=d;moved=99;return}
-  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);tx+=dx;ty+=dy;clamp();apply()});
- const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(!P.size&&moved<5&&e.target===o)close()};
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(gal()&&!multi){tx+=dx;apply();return}
+  tx+=dx;ty+=dy;clamp();apply()});
+ const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(P.size)return;
+  if(gal()&&!multi&&moved>=5){const dx=e.clientX-sx;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(e.clientY-sy))go(cur+(dx<0?1:-1));if(nw)center();return}
+  if(moved<5&&e.target===o)close()};
  o.addEventListener('pointerup',up);o.addEventListener('pointercancel',e=>P.delete(e.pointerId));
  x.onclick=close;addEventListener('keydown',k);addEventListener('resize',onr);
 }
@@ -1607,12 +1631,22 @@ function linkify(node,text){
 }
 function media(a){
  const url='/media/'+a.r,box=el('div','att');
- if(a.k==='image'){const i=el('img');i.loading='lazy';i.alt=a.n;i.dataset.n=a.n;i.src=url;i.onload=()=>{if(stick)toBottom()};i.onclick=()=>lightbox(url,a.n);box.appendChild(i)}
- else if(a.k==='video'){const v=el('video');v.controls=true;v.preload='metadata';v.playsInline=true;v.dataset.n=a.n;
-  v.src=url+(window.BunnyApp?'#t=0.1':''); /* the app's WebView shows no first frame until something seeks into the video */v.onloadedmetadata=()=>{if(stick)toBottom()};box.appendChild(v)}
+ const done=()=>{box.classList.remove('ld');if(stick)toBottom()}; // a grey card with a spinner until the photo / video can be shown
+ if(a.k==='image'){box.classList.add('ld');const i=el('img');i.loading='lazy';i.alt=a.n;i.dataset.n=a.n;i.onload=i.onerror=done;i.src=url;i.onclick=()=>lightbox(url,a.n);box.appendChild(i)}
+ else if(a.k==='video'){box.classList.add('ld');const v=el('video');v.controls=true;v.preload='metadata';v.playsInline=true;v.dataset.n=a.n;v.onloadedmetadata=v.onerror=done;
+  v.src=url+(window.BunnyApp?'#t=0.1':''); /* the app's WebView shows no first frame until something seeks into the video */box.appendChild(v)}
  else if(a.k==='audio'){const u=el('audio');u.controls=true;u.preload='none';u.src=url;fixDur(u);box.appendChild(u)}
  else{const l=el('a','fchip');l.href=url+'?dl=1&n='+encodeURIComponent(a.n);l.appendChild(svg('file'));l.appendChild(el('span','nm',a.n));l.appendChild(el('span','sz',human(a.z||0)));l.appendChild(svg('download'));box.appendChild(l)}
  return box;
+}
+/* photos sent as a group: one card stack to swipe through, tapping opens them in the viewer */
+function group(as){
+ const box=el('div','att grp'),sc=el('div','gsc'),n=el('span','gn'),list=as.map(a=>({url:'/media/'+a.r,n:a.n}));
+ const at=k=>{n.replaceChildren(svg('image'),document.createTextNode((k+1)+'/'+as.length))};
+ list.forEach((it,k)=>{const c=el('div','gc ld'),i=el('img');i.loading='lazy';i.alt=it.n;i.dataset.n=it.n;i.draggable=false;
+  i.onload=i.onerror=()=>c.classList.remove('ld');i.src=it.url;i.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(i);sc.appendChild(c)});
+ sc.addEventListener('scroll',()=>{const w=sc.firstChild.offsetWidth+6;at(sc.scrollLeft>=sc.scrollWidth-sc.clientWidth-2?as.length-1:Math.round(sc.scrollLeft/w))},{passive:true});
+ at(0);box.appendChild(sc);box.appendChild(n);return box;
 }
 const snip=o=>o.t?o.t:({image:'Photo',video:'Video',audio:'Audio',gif:'GIF'}[o.k]||o.n||'File');
 function quoteEl(q){
@@ -1849,7 +1883,9 @@ function build(m){
  if(!own){const w=el('div','who',m.s);w.dataset.u=m.u;b.appendChild(w)}
  if(m.q)b.appendChild(quoteEl(m.q));
  if(m.g&&gifOk(m.g))b.appendChild(gifEl(m.g));
- (m.a||[]).forEach(a=>b.appendChild(media(a)));
+ const pics=m.gr?(m.a||[]).filter(a=>a.k==='image'):[];
+ if(pics.length>1)b.appendChild(group(pics));
+ (m.a||[]).forEach(a=>{if(!pics.includes(a)||pics.length<2)b.appendChild(media(a))});
  if(m.t){const t=el('div','txt');linkify(t,m.t);b.appendChild(t);if(pvOn())urlsOf(m.t).forEach(u=>addPreview(b,u))}
  b.appendChild(el('div','meta',(m.e?'edited · ':'')+fmt(m.ts)));
  const acts=el('div','acts');
@@ -2011,8 +2047,12 @@ function setReply(m){
   rbar.appendChild(b);rbar.appendChild(x);if(!locked)ta.focus({preventScroll:true});
  }
 }
+const grpb=el('button','btn ghost sm gtog');grpb.type='button';grpb.appendChild(svg('image'));grpb.appendChild(document.createTextNode('Group photos'));
+grpb.title='Send the photos as one group to swipe through, instead of one below the other';
+grpb.onclick=()=>{grp=!grp;upd()};pendEl.appendChild(grpb);
 function upd(){
  pendEl.hidden=!pend.length;
+ grpb.hidden=pend.filter(p=>p.img&&!p.err).length<2;grpb.setAttribute('aria-pressed',String(grp));
  const up=pend.some(p=>!p.ref&&!p.err);
  sendb.disabled=editing?(locked||busy||!(ta.value.trim()||editing.empty)):(locked||up||!(ta.value.trim()||pend.some(p=>p.ref)));
 }
@@ -2034,7 +2074,7 @@ function addFiles(list){
  if(locked){toast('The chat was just wiped, please wait a moment');return}
  for(const f of list){
   if(pend.length>=10){toast('Up to 10 attachments per message');break}
-  const p={name:f.name||'file',size:f.size,ref:null,err:false};pend.push(p);
+  const p={name:f.name||'file',size:f.size,ref:null,err:false,img:/^image\//.test(f.type||'')};pend.push(p);
   const chip=el('div','chip'),bar=el('i','pb'),x=el('button','del');
   x.type='button';x.appendChild(svg('x'));x.onclick=()=>dropPending(p);
   chip.appendChild(svg('file'));chip.appendChild(el('span','nm',p.name));chip.appendChild(x);chip.appendChild(bar);
@@ -2060,9 +2100,9 @@ function send(){
  const text=ta.value.trim(),ready=pend.filter(p=>p.ref);
  const had=kbd||document.activeElement===ta&&!coarse(); // keyboard was open: keep it open
  enqueue({text,reply:reply?reply.id:null,q:reply?{s:reply.s,t:reply.t}:null,gif:null,
-  media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size}))});
+  media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size})),grp:grp&&ready.filter(p=>p.img).length>1});
  ta.value='';resize();setReply(null);
- pend.forEach(p=>p.chip.remove());pend=[];upd();
+ pend.forEach(p=>p.chip.remove());pend=[];grp=false;upd();
  if(!locked&&had)ta.focus({preventScroll:true});
 }
 sendb.onclick=send;
@@ -2421,7 +2461,7 @@ async function flush(){
    const it=outbox[0];setOutState(it,'Sending…');it.fl=true;
    let r=null,bad=false;const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
    try{r=await fetch('/send',{method:'POST',headers:JH,signal:ctl.signal,
-    body:JSON.stringify({text:it.text,cid:it.cid,reply:it.reply||null,gif:it.gif||undefined,media:it.media||[]})})}catch(_){bad=true}
+    body:JSON.stringify({text:it.text,cid:it.cid,reply:it.reply||null,gif:it.gif||undefined,media:it.media||[],grp:!!it.grp})})}catch(_){bad=true}
    clearTimeout(tm);it.fl=false;
    if(bad||r.status>=500||r.status===423||r.status===429||r.status===408){ // no answer or server busy: keep it, try again
     setOutState(it,navigator.onLine?'Not sent yet. Tap to retry':'Waiting for connection. Tap to retry',true);
@@ -2970,6 +3010,8 @@ def send():
     payload = {"s": name, "t": text, "a": atts}
     if gif:
         payload["g"] = gif
+    if j.get("grp") is True and sum(a["k"] == "image" for a in atts) > 1:  # shown as one swipeable group
+        payload["gr"] = 1
     with _send_lock:
         if cid and (uid, cid) in RECENT:
             return jsonify(RECENT[(uid, cid)])
@@ -2988,7 +3030,7 @@ def send():
                             (ts, uid, seal(m, mk), seal(m, seal(mk, json.dumps(payload).encode()))))
             mid = cur.lastrowid
             c.executemany("INSERT INTO media VALUES(?,?)", [(a["r"], mid) for a in atts])
-        ev = {"id": mid, "ts": ts, "u": uid, "s": name, "t": text, "a": atts, "h": [], "g": gif}
+        ev = {"id": mid, "ts": ts, "u": uid, "s": name, "t": text, "a": atts, "h": [], "g": gif, "gr": payload.get("gr")}
         if rid:
             ev["q"] = quote_of(m, rid, nk)
         if cid:
