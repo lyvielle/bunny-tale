@@ -1348,11 +1348,14 @@ body.chatpg{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overf
 .att audio{display:block;width:280px;max-width:100%;min-width:200px;height:40px;margin:2px 0 6px}
 .ld::after{content:'';position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-15px 0 0 -15px;border:3px solid #3f3f46;border-top-color:#d4d4d8;border-radius:50%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .att.ld{position:relative;width:260px;max-width:100%;height:190px;border-radius:10px;margin:2px 0 6px;background:#1f1f23}.att.ld>img,.att.ld>video{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
-.grp{position:relative;width:300px;max-width:100%;margin:2px 0 6px}
-.gsc{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:10px}.gsc::-webkit-scrollbar{display:none}
-.gc{position:relative;flex:0 0 88%;height:280px;scroll-snap-align:start;border-radius:10px;overflow:hidden;background:#1f1f23}
-.att .gc img{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover}.gc.ld img{opacity:0}
-.gn{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:#000b;color:#fff;font-size:12px;pointer-events:none}.gn svg{width:13px;height:13px}
+.grp{width:280px;max-width:100%;margin:2px 0 6px}.gl{font-size:12px;opacity:.75;margin:0 2px 4px}.own .gl{text-align:right}
+.bub.bare{background:transparent;border-color:transparent;padding:0 4px}
+.gst{position:relative;height:250px}.gst.n3{height:370px}
+.gc{position:absolute;border-radius:18px;overflow:hidden;background:#1f1f23;box-shadow:0 4px 14px #0008;cursor:zoom-in}
+.att .gc img{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover;background:transparent}.gc.ld img{opacity:0}
+.n2 .gc:nth-child(1){left:3%;top:13%;width:58%;height:84%;transform:rotate(-4deg)}.n2 .gc:nth-child(2){right:3%;top:3%;width:68%;height:56%;transform:rotate(4deg)}
+.n3 .gc{width:74%;height:34%}.n3 .gc:nth-child(1){right:3%;top:2%;transform:rotate(3deg)}.n3 .gc:nth-child(2){left:3%;top:33%;transform:rotate(-3deg)}.n3 .gc:nth-child(3){right:3%;top:64%;transform:rotate(2deg)}
+.n4 .gc{left:5%;top:16%;width:80%;height:78%}.n4 .gc:nth-child(1){z-index:3;transform:rotate(-2deg)}.n4 .gc:nth-child(2){z-index:2;transform:translate(7%,-9%) rotate(4deg)}.n4 .gc:nth-child(3){z-index:1;transform:translate(13%,-15%) rotate(9deg)}
 .fchip{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0000002e;color:inherit!important;text-decoration:none;margin:2px 0 6px;min-width:0}
 .fchip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fchip .sz{font-size:12px;opacity:.7;flex:none}
 .pvbox:empty{height:1px}
@@ -1639,14 +1642,13 @@ function media(a){
  else{const l=el('a','fchip');l.href=url+'?dl=1&n='+encodeURIComponent(a.n);l.appendChild(svg('file'));l.appendChild(el('span','nm',a.n));l.appendChild(el('span','sz',human(a.z||0)));l.appendChild(svg('download'));box.appendChild(l)}
  return box;
 }
-/* photos sent as a group: one card stack to swipe through, tapping opens them in the viewer */
+/* photos sent as a group: overlapping cards (2: side by side, 3: a cascade, 4+: a stack), tapping one opens the viewer to swipe through all */
 function group(as){
- const box=el('div','att grp'),sc=el('div','gsc'),n=el('span','gn'),list=as.map(a=>({url:'/media/'+a.r,n:a.n}));
- const at=k=>{n.replaceChildren(svg('image'),document.createTextNode((k+1)+'/'+as.length))};
- list.forEach((it,k)=>{const c=el('div','gc ld'),i=el('img');i.loading='lazy';i.alt=it.n;i.dataset.n=it.n;i.draggable=false;
-  i.onload=i.onerror=()=>c.classList.remove('ld');i.src=it.url;i.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(i);sc.appendChild(c)});
- sc.addEventListener('scroll',()=>{const w=sc.firstChild.offsetWidth+6;at(sc.scrollLeft>=sc.scrollWidth-sc.clientWidth-2?as.length-1:Math.round(sc.scrollLeft/w))},{passive:true});
- at(0);box.appendChild(sc);box.appendChild(n);return box;
+ const list=as.map(a=>({url:'/media/'+a.r,n:a.n})),box=el('div','att grp'),st=el('div','gst n'+Math.min(as.length,4));
+ box.appendChild(el('div','gl',as.length+' photos'));
+ list.slice(0,3).forEach((it,k)=>{const c=el('div','gc ld'),i=el('img');i.loading='lazy';i.alt=it.n;i.dataset.n=it.n;i.draggable=false;
+  i.onload=i.onerror=()=>c.classList.remove('ld');i.src=it.url;c.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(i);st.appendChild(c)});
+ box.appendChild(st);return box;
 }
 const snip=o=>o.t?o.t:({image:'Photo',video:'Video',audio:'Audio',gif:'GIF'}[o.k]||o.n||'File');
 function quoteEl(q){
@@ -1884,7 +1886,7 @@ function build(m){
  if(m.q)b.appendChild(quoteEl(m.q));
  if(m.g&&gifOk(m.g))b.appendChild(gifEl(m.g));
  const pics=m.gr?(m.a||[]).filter(a=>a.k==='image'):[];
- if(pics.length>1)b.appendChild(group(pics));
+ if(pics.length>1){b.appendChild(group(pics));if(!m.t&&!m.q&&!m.g&&m.a.length===pics.length)b.classList.add('bare')} // only photos: no bubble behind the cards
  (m.a||[]).forEach(a=>{if(!pics.includes(a)||pics.length<2)b.appendChild(media(a))});
  if(m.t){const t=el('div','txt');linkify(t,m.t);b.appendChild(t);if(pvOn())urlsOf(m.t).forEach(u=>addPreview(b,u))}
  b.appendChild(el('div','meta',(m.e?'edited · ':'')+fmt(m.ts)));

@@ -142,7 +142,7 @@ class Browser(unittest.TestCase):
         dom = self.load("/", self.session_cookie(sid))
         self.assertIn("browser smoke test", dom, "the chat did not render its messages")
         self.assertIn('class="att grp"', dom, "a photo group was not rendered")
-        self.assertIn("1/3", dom)
+        self.assertIn("3 photos", dom)
 
     def test_gate_and_login(self):
         self.load("/", self.session_cookie(new_sid()) + "; bc_gw=1")
