@@ -81,6 +81,10 @@ class Pages(unittest.TestCase):
         plain = c.post("/send", json={"text": "separate", "media": pics(2)}).get_json()
         self.assertEqual((g["gr"], one["gr"], plain["gr"]), (1, None, None))
         self.assertEqual({m["id"]: m.get("gr") for m in c.get("/messages").get_json()["msgs"]}[g["id"]], 1)
+        mixed = pics(1) + [{"ref": f"bc-{secrets.token_hex(12)}.mp4", "name": "v.mp4", "size": 1}]
+        self.assertEqual(c.post("/send", json={"media": mixed, "grp": True}).get_json()["gr"], 1)
+        files = pics(1) + [{"ref": f"bc-{secrets.token_hex(12)}.pdf", "name": "a.pdf", "size": 1}]
+        self.assertIsNone(c.post("/send", json={"media": files, "grp": True}).get_json()["gr"])
 
 
 class Scripts(unittest.TestCase):

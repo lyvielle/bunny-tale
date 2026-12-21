@@ -1352,7 +1352,8 @@ body.chatpg{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overf
 .bub.bare{background:transparent;border-color:transparent;padding:0 4px}
 .gst{position:relative;height:250px}.gst.n3{height:370px}
 .gc{position:absolute;border-radius:18px;overflow:hidden;background:#1f1f23;box-shadow:0 4px 14px #0008;cursor:zoom-in}
-.att .gc img{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover;background:transparent}.gc.ld img{opacity:0}
+.att .gc img,.att .gc video{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover;background:transparent;pointer-events:none}.gc.ld>img,.gc.ld>video{opacity:0}
+.gplay{position:absolute;left:8px;top:8px;display:flex}.gplay svg{width:28px;height:28px;padding:7px;border-radius:50%;background:#0009;color:#fff;fill:#fff} /* top left: the corner the other cards leave visible */
 .n2 .gc:nth-child(1){left:3%;top:13%;width:58%;height:84%;transform:rotate(-4deg)}.n2 .gc:nth-child(2){right:3%;top:3%;width:68%;height:56%;transform:rotate(4deg)}
 .n3 .gc{width:74%;height:34%}.n3 .gc:nth-child(1){right:3%;top:2%;transform:rotate(3deg)}.n3 .gc:nth-child(2){left:3%;top:33%;transform:rotate(-3deg)}.n3 .gc:nth-child(3){right:3%;top:64%;transform:rotate(2deg)}
 .n4 .gc{left:5%;top:16%;width:80%;height:78%}.n4 .gc:nth-child(1){z-index:3;transform:rotate(-2deg)}.n4 .gc:nth-child(2){z-index:2;transform:translate(7%,-9%) rotate(4deg)}.n4 .gc:nth-child(3){z-index:1;transform:translate(13%,-15%) rotate(9deg)}
@@ -1430,12 +1431,12 @@ textarea:disabled{opacity:.45;cursor:not-allowed}
 #drop{position:fixed;inset:0;background:#000c;display:none;place-items:center;font-size:20px;border:2px dashed var(--acc);z-index:40;pointer-events:none}
 body.drag #drop{display:grid}
 .lb{position:fixed;inset:0;background:#000c;z-index:70;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-.lb img{position:absolute;left:0;top:0;width:0;height:0;max-width:none;max-height:none;border-radius:14px;cursor:grab;will-change:transform}.lb img:active{cursor:grabbing}
+.lb img,.lb video{position:absolute;left:0;top:0;width:0;height:0;max-width:none;max-height:none;margin:0;border-radius:14px;will-change:transform}.lb img{cursor:grab}.lb video{background:#000}.lb img:active{cursor:grabbing}
 .lb.anim img{transition:transform .23s ease-out}
 .lbc{position:absolute;top:calc(18px + env(safe-area-inset-top));left:16px;z-index:2;padding:3px 10px;border-radius:99px;background:#000a;color:#fff;font-size:14px}
 .lbp,.lbn{position:absolute;top:50%;z-index:2;transform:translateY(-50%);background:#000a}.lbp{left:12px}.lbn{right:12px}.lbp svg{transform:rotate(90deg)}.lbn svg{transform:rotate(-90deg)}
 @media(pointer:coarse){.lbp,.lbn{display:none}} /* phones swipe */
-.gopt{display:flex;align-items:center;gap:8px;width:max-content;margin:-2px 2px 10px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}.gopt:has(input:checked){color:var(--text)}
+.gopt{display:flex;align-items:center;gap:8px;margin:2px 2px 10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}.gopt:has(input:checked){color:var(--text)}
 .gopt input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;flex:none;width:18px;height:18px;margin:0;padding:0;background:transparent;transition:none;border:2px solid #52525b;border-radius:50%;cursor:pointer}.gopt input:focus{box-shadow:none}
 .gopt input:checked{background:var(--acc);border-color:var(--acc)}.gopt input:checked::after{content:'';width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .gopt input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -1564,10 +1565,11 @@ function lightbox(url,name,list,at){
  let s=1,fit=1,tx=0,ty=0,drag=0,moved=0,pd=0,multi=false,busy=false,vx=0,lt=0,t0=null;const P=new Map();
  const W=()=>o.clientWidth,H=()=>o.clientHeight,fitOf=q=>Math.min(1,W()*.9/q.nw,H()*.86/q.nh); // a margin all around, like a card
  // every photo loads at once (the group's cards already have most of them cached), so swiping never waits
- const S=list.map((it,k)=>{const q={i:el('img'),nw:0,nh:0,k};q.i.draggable=false;q.i.dataset.n=it.n;
-  q.i.decoding='async';q.i.onload=()=>{q.nw=q.i.naturalWidth;q.nh=q.i.naturalHeight;q.i.decode().catch(()=>{});if(k===cur)center();else place()};
-  q.i.onerror=()=>{if(k===cur)o.classList.remove('ld')};
-  q.i.src=it.url;o.appendChild(q.i);return q});
+ const S=list.map((it,k)=>{const v=!!it.v,e=el(v?'video':'img'),q={i:e,nw:0,nh:0,k,v};e.dataset.n=it.n;
+  const ok=()=>{q.nw=(v?e.videoWidth:e.naturalWidth)||640;q.nh=(v?e.videoHeight:e.naturalHeight)||360;if(!v)e.decode().catch(()=>{});if(k===cur)center();else place()};
+  if(v){e.controls=true;e.playsInline=true;e.preload='metadata';e.onloadedmetadata=ok}else{e.draggable=false;e.decoding='async';e.onload=ok}
+  e.onerror=()=>{if(k===cur)o.classList.remove('ld')};
+  e.src=it.url+(v&&window.BunnyApp?'#t=0.1':'');o.appendChild(e);return q});
  o.appendChild(x);
  if(last){cnt=el('div','lbc');o.appendChild(cnt);
   [pv,nx]=[['lbp',-1],['lbn',1]].map(([c,d])=>{const b=el('button','btn ghost sm '+c);b.type='button';b.appendChild(svg('chev'));b.onclick=()=>go(cur+d);o.appendChild(b);return b})}
@@ -1582,18 +1584,21 @@ function lightbox(url,name,list,at){
   tx=w<=W()?(W()-w)/2:Math.min(Math.max(tx,W()-w-m),m);ty=h<=H()?(H()-h)/2:Math.min(Math.max(ty,H()-h-m),m)};
  const center=()=>{const c=S[cur];o.classList.toggle('ld',!c.nw);if(cnt){cnt.textContent=(cur+1)+' / '+list.length;pv.disabled=!cur;nx.disabled=cur===last}
   if(!c.nw){place();return}fit=fitOf(c);s=fit;tx=(W()-c.nw*s)/2;ty=(H()-c.nh*s)/2;apply()};
- const zoomAt=(cx,cy,ns)=>{if(!S[cur].nw)return;ns=Math.min(Math.max(ns,fit),Math.max(fit*8,2));const r=ns/s;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;s=ns;clamp();apply()};
+ const zoomAt=(cx,cy,ns)=>{if(!S[cur].nw||S[cur].v)return; /* videos don't zoom */ns=Math.min(Math.max(ns,fit),Math.max(fit*8,2));const r=ns/s;tx=cx-(cx-tx)*r;ty=cy-(cy-ty)*r;s=ns;clamp();apply()};
  const settle=dir=>{ // dir 1 / -1: slide to the next / previous photo, 0: spring back
   busy=true;o.classList.add('anim');drag=-dir*(W()+GAP);apply();
-  setTimeout(()=>{o.classList.remove('anim');cur+=dir;drag=0;busy=false;center()},230)};
+  setTimeout(()=>{o.classList.remove('anim');cur+=dir;drag=0;busy=false;center();S.forEach(q=>{if(q.v&&q.k!==cur)q.i.pause()})},230)};
  const go=n=>{if(!busy&&n>=0&&n<=last&&n!==cur){if(s>fit*1.05)center();settle(n-cur)}};
  const pos=e=>{const r=o.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
  const k=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='ArrowRight')go(cur+1)},close=()=>{o.remove();removeEventListener('keydown',k);removeEventListener('resize',onr)};
  const onr=()=>{if(S[cur].nw){const z=s/fit;center();if(z>1.001)zoomAt(W()/2,H()/2,fit*z)}else place()};
  center();
  o.addEventListener('wheel',e=>{e.preventDefault();if(busy)return;const [cx,cy]=pos(e),d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(cx,cy,s*Math.exp(-d*.0015))},{passive:false});
- o.addEventListener('dblclick',e=>{if(busy||e.target.closest('button'))return;const [cx,cy]=pos(e);if(s>fit*1.05)center();else zoomAt(cx,cy,fit*2.5)});
- o.addEventListener('pointerdown',e=>{if(busy||e.target.closest('.lbx,.lbp,.lbn'))return;o.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+ o.addEventListener('dblclick',e=>{if(busy||S[cur].v||e.target.closest('button'))return;const [cx,cy]=pos(e);if(s>fit*1.05)center();else zoomAt(cx,cy,fit*2.5)});
+ o.addEventListener('pointerdown',e=>{if(busy||e.target.closest('.lbx,.lbp,.lbn'))return;
+  const vid=e.target.tagName==='VIDEO';if(vid&&e.clientY>e.target.getBoundingClientRect().bottom-56)return; // a video's control bar is not a swipe
+  if(!vid)o.setPointerCapture(e.pointerId); /* captured, a video's own play button would never get its click */
+  P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
   if(P.size===1){multi=false;vx=0;lt=e.timeStamp;t0=e.target} // before the capture: later events all target the backdrop
   if(P.size===2){multi=true;if(drag){drag=0;apply()}const [a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
  o.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;
@@ -1658,12 +1663,15 @@ function media(a){
  else{const l=el('a','fchip');l.href=url+'?dl=1&n='+encodeURIComponent(a.n);l.appendChild(svg('file'));l.appendChild(el('span','nm',a.n));l.appendChild(el('span','sz',human(a.z||0)));l.appendChild(svg('download'));box.appendChild(l)}
  return box;
 }
-/* photos sent as a group: overlapping cards (2: side by side, 3: a cascade, 4+: a stack), tapping one opens the viewer to swipe through all */
+/* photos / videos sent as a group: overlapping cards (2: side by side, 3: a cascade, 4+: a stack), tapping one opens the viewer to swipe through all */
 function group(as){
- const list=as.map(a=>({url:'/media/'+a.r,n:a.n})),box=el('div','att grp'),st=el('div','gst n'+Math.min(as.length,4));
- box.appendChild(el('div','gl',as.length+' photos'));
- list.slice(0,3).forEach((it,k)=>{const c=el('div','gc ld'),i=el('img');i.loading='lazy';i.alt=it.n;i.dataset.n=it.n;i.draggable=false;
-  i.onload=i.onerror=()=>c.classList.remove('ld');i.src=it.url;c.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(i);st.appendChild(c)});
+ const list=as.map(a=>({url:'/media/'+a.r,n:a.n,v:a.k==='video'})),box=el('div','att grp'),st=el('div','gst n'+Math.min(as.length,4));
+ const nv=list.filter(x=>x.v).length,np=list.length-nv;
+ box.appendChild(el('div','gl',[np?np+(np>1?' photos':' photo'):'',nv?nv+(nv>1?' videos':' video'):''].filter(Boolean).join(', ')));
+ list.slice(0,3).forEach((it,k)=>{const c=el('div','gc ld'),e=el(it.v?'video':'img'),done=()=>c.classList.remove('ld');e.dataset.n=it.n;
+  if(it.v){e.muted=true;e.playsInline=true;e.preload='metadata';e.onloadeddata=e.onloadedmetadata=e.onerror=done;e.src=it.url+'#t=0.1'} // #t: show a first frame
+  else{e.loading='lazy';e.alt=it.n;e.draggable=false;e.onload=e.onerror=done;e.src=it.url}
+  c.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(e);if(it.v){const pl=el('span','gplay');pl.appendChild(svg('play'));c.appendChild(pl)}st.appendChild(c)});
  box.appendChild(st);return box;
 }
 const snip=o=>o.t?o.t:({image:'Photo',video:'Video',audio:'Audio',gif:'GIF'}[o.k]||o.n||'File');
@@ -1901,7 +1909,7 @@ function build(m){
  if(!own){const w=el('div','who',m.s);w.dataset.u=m.u;b.appendChild(w)}
  if(m.q)b.appendChild(quoteEl(m.q));
  if(m.g&&gifOk(m.g))b.appendChild(gifEl(m.g));
- const pics=m.gr?(m.a||[]).filter(a=>a.k==='image'):[];
+ const pics=m.gr?(m.a||[]).filter(a=>a.k==='image'||a.k==='video'):[];
  if(pics.length>1){b.appendChild(group(pics));if(!m.t&&!m.q&&!m.g&&m.a.length===pics.length)b.classList.add('bare')} // only photos: no bubble behind the cards
  (m.a||[]).forEach(a=>{if(!pics.includes(a)||pics.length<2)b.appendChild(media(a))});
  if(m.t){const t=el('div','txt');linkify(t,m.t);b.appendChild(t);if(pvOn())urlsOf(m.t).forEach(u=>addPreview(b,u))}
@@ -2019,7 +2027,7 @@ msgs.addEventListener('touchend',()=>{clearTimeout(lp.t);swEnd(true)});
 msgs.addEventListener('touchcancel',()=>{clearTimeout(lp.t);swEnd(false)});
 msgs.addEventListener('contextmenu',e=>{if(coarse()&&e.target.closest('.mrow.own'))e.preventDefault()});
 if(window.BunnyApp&&BunnyApp.download){ // the app has no browser menu: long-press a photo or video to save it
- const dl={t:0,x:0,y:0},pick=e=>e.target.closest&&e.target.closest('.att img,.att video,.lb img');
+ const dl={t:0,x:0,y:0},pick=e=>e.target.closest&&e.target.closest('.att img,.att video,.lb img,.lb video');
  const stop=()=>{clearTimeout(dl.t);dl.t=0};
  document.addEventListener('touchstart',e=>{stop();const m=e.touches.length===1&&pick(e);if(!m)return;
   const u=new URL(m.currentSrc||m.src,location.href);if(u.origin!==location.origin||!u.pathname.startsWith('/media/'))return;
@@ -2067,10 +2075,12 @@ function setReply(m){
 }
 /* under the attachments once there are 2+ photos: send them as one group of cards instead of one below the other */
 const gopt=el('label','gopt'),gcb=el('input');gcb.type='checkbox';gopt.hidden=true;
-gopt.appendChild(gcb);gopt.appendChild(document.createTextNode('Grouped photos'));gcb.onchange=()=>{grp=gcb.checked};pendEl.after(gopt);
+const gtx=document.createTextNode('');gopt.appendChild(gcb);gopt.appendChild(gtx);gcb.onchange=()=>{grp=gcb.checked};pendEl.after(gopt);
+const isVis=n=>ME.vis.includes(((n||'').match(/\.([^.]+)$/)||[])[1]?.toLowerCase()); // the server decides by the extension too
 function upd(){
  pendEl.hidden=!pend.length;
- gopt.hidden=pend.filter(p=>p.img&&!p.err).length<2;gcb.checked=grp;
+ const vs=pend.filter(p=>p.vis&&!p.err),nv=vs.filter(p=>p.vid).length;
+ gopt.hidden=vs.length<2;gcb.checked=grp;gtx.data=!nv?'Grouped photos':nv===vs.length?'Grouped videos':'Grouped photos & videos';
  const up=pend.some(p=>!p.ref&&!p.err);
  sendb.disabled=editing?(locked||busy||!(ta.value.trim()||editing.empty)):(locked||up||!(ta.value.trim()||pend.some(p=>p.ref)));
 }
@@ -2092,7 +2102,7 @@ function addFiles(list){
  if(locked){toast('The chat was just wiped, please wait a moment');return}
  for(const f of list){
   if(pend.length>=10){toast('Up to 10 attachments per message');break}
-  const p={name:f.name||'file',size:f.size,ref:null,err:false,img:/^image\//.test(f.type||'')};pend.push(p);
+  const p={name:f.name||'file',size:f.size,ref:null,err:false,vis:isVis(f.name),vid:/^video\//.test(f.type||'')||/\.(mp4|webm|m4v|mov|ogv)$/i.test(f.name||'')};pend.push(p);
   const chip=el('div','chip'),bar=el('i','pb'),x=el('button','del');
   x.type='button';x.appendChild(svg('x'));x.onclick=()=>dropPending(p);
   chip.appendChild(svg('file'));chip.appendChild(el('span','nm',p.name));chip.appendChild(x);chip.appendChild(bar);
@@ -2118,7 +2128,7 @@ function send(){
  const text=ta.value.trim(),ready=pend.filter(p=>p.ref);
  const had=kbd||document.activeElement===ta&&!coarse(); // keyboard was open: keep it open
  enqueue({text,reply:reply?reply.id:null,q:reply?{s:reply.s,t:reply.t}:null,gif:null,
-  media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size})),grp:grp&&ready.filter(p=>p.img).length>1});
+  media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size})),grp:grp&&ready.filter(p=>p.vis).length>1});
  ta.value='';resize();setReply(null);
  pend.forEach(p=>p.chip.remove());pend=[];grp=false;upd();
  if(!locked&&had)ta.focus({preventScroll:true});
@@ -2933,6 +2943,7 @@ def index():
         with conn() as c:  # known members: who can be woken with an alarm
             c.execute("INSERT OR REPLACE INTO members VALUES(?,?)", (uid, seal(m, s["name"].encode())))
         me = {"uid": uid, "name": nick_map(m).get(uid) or s["name"], "vapid": vapid()[1], "fcm": fcm_on(), "gate": gate_on(), "sound": SOUND_URL,
+              "vis": (KINDS["image"] + " " + KINDS["video"]).split(),  # extensions that can go in a photo / video group
               "gif": {"giphy": {"key": GIPHY_KEY, "rating": GIPHY_RATING} if GIPHY_KEY else None,
                       "klipy": {"key": KLIPY_KEY, "rating": GIPHY_RATING} if KLIPY_KEY else None}}
     except AuthError:
@@ -3028,7 +3039,7 @@ def send():
     payload = {"s": name, "t": text, "a": atts}
     if gif:
         payload["g"] = gif
-    if j.get("grp") is True and sum(a["k"] == "image" for a in atts) > 1:  # shown as one swipeable group
+    if j.get("grp") is True and sum(a["k"] in ("image", "video") for a in atts) > 1:  # shown as one swipeable group
         payload["gr"] = 1
     with _send_lock:
         if cid and (uid, cid) in RECENT:
