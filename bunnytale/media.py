@@ -16,6 +16,20 @@ KINDS = {
     "audio": "mp3 m4a aac ogg opus wav flac weba",
 }
 mimetypes.add_type("audio/webm", ".weba")  # voice messages recorded as audio-only WebM
+# python:3.12-slim has no /etc/mime.types, and Python's own table lacks these: they went out as octet-stream
+# (Android then saved an .apk as .bin)
+for _t, _e in (("application/vnd.android.package-archive", ".apk"), ("application/x-7z-compressed", ".7z"),
+               ("application/vnd.rar", ".rar"), ("application/epub+zip", ".epub"), ("application/vnd.oasis.opendocument.text", ".odt"),
+               ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"),
+               ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"),
+               ("application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx"),
+               ("audio/mp4", ".m4a"), ("audio/flac", ".flac"), ("audio/ogg", ".ogg"), ("audio/ogg", ".opus"),
+               ("video/x-matroska", ".mkv"), ("image/webp", ".webp"), ("image/heic", ".heic"), ("text/calendar", ".ics"),
+               ("application/x-msi", ".msi"), ("application/x-apple-diskimage", ".dmg"),
+               ("application/vnd.debian.binary-package", ".deb"), ("application/x-iso9660-image", ".iso"),
+               ("application/x-bittorrent", ".torrent")):
+    if not mimetypes.guess_type("x" + _e)[0]:
+        mimetypes.add_type(_t, _e)
 MEDIA_PREFIX = ".bunnyc."  # lets file clients hide chat files; older "bc-..." names stay valid
 MEDIA_RE = re.compile(r"^(?:\.bunnyc\.)?bc-[0-9a-f]{24}\.[a-z0-9]{1,8}$")
 
@@ -126,7 +140,8 @@ def media_get(ref):
     disp = "inline"
     if not inline:
         n = re.sub(r'[\x00-\x1f"\\/]', "_", request.args.get("n") or ref)[:120]
-        disp = f"attachment; filename*=UTF-8''{quote(n)}"
+        ascii_n = re.sub(r"[^\x20-\x7e]", "_", n)  # plain filename= too: Android's WebView only reads that one
+        disp = f"attachment; filename=\"{ascii_n}\"; filename*=UTF-8''{quote(n)}"
     h = {"Accept-Ranges": "bytes", "Content-Disposition": disp, "Cache-Control": "private, max-age=86400",
          "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"}
     if total:

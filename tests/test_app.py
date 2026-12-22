@@ -171,6 +171,22 @@ class Features(unittest.TestCase):
         self.assertNotIn(a["id"], AL.ALARMS)
 
 
+class Media(unittest.TestCase):
+    def test_download_keeps_name_and_type(self):
+        from unittest import mock
+        from bunnytale import media as M
+        c = client(new_sid())
+        ref = f"bc-{secrets.token_hex(12)}.apk"
+        c.post("/send", json={"media": [{"ref": ref, "name": "Bunny Tale 14.apk", "size": 3}]})
+        up = mock.Mock(ok=True, headers={"Content-Length": "3"})
+        up.iter_content.return_value = [b"abc"]
+        with mock.patch.object(M, "api", return_value=up):
+            r = c.get(f"/media/{ref}?dl=1&n=Bunny%20Tale%2014.apk")
+        self.assertEqual(r.data, b"abc")
+        self.assertEqual(r.mimetype, "application/vnd.android.package-archive", "an .apk saved as .bin on Android")
+        self.assertIn('filename="Bunny Tale 14.apk"', r.headers["Content-Disposition"])
+
+
 class Previews(unittest.TestCase):
     def preview(self, meta):
         from unittest import mock

@@ -105,7 +105,9 @@ class MainActivity : AppCompatActivity() {
             override fun shouldInterceptRequest(r: WebResourceRequest): WebResourceResponse? = ShareInbox.intercept(applicationContext, r.url)
         })
         // file chips ("?dl=1" links): WebView ignores downloads unless the app handles them
-        web.setDownloadListener { url, _, disp, mime, _ -> download(url, URLUtil.guessFileName(url, disp, mime)) }
+        // the link carries the real name (n=); guessFileName swaps extensions it can't match to the type (.apk -> .bin)
+        web.setDownloadListener { url, _, disp, mime, _ ->
+            download(url, Uri.parse(url).getQueryParameter("n")?.takeIf { it.isNotBlank() } ?: URLUtil.guessFileName(url, disp, mime)) }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 chooser?.onReceiveValue(null); chooser = cb
