@@ -121,7 +121,7 @@ textarea:disabled{opacity:.45;cursor:not-allowed}
 .rdot{flex:none;width:10px;height:10px;border-radius:50%;background:#ef4444;animation:rp 1s infinite}@keyframes rp{50%{opacity:.25}}
 .gb{display:inline-grid;place-items:center;width:20px;height:20px;font-size:8px;font-weight:800;letter-spacing:.2px;border:1.5px solid currentColor;border-radius:5px}
 #cform{position:relative}
-.gifp{display:flex;flex-direction:column;height:min(420px,55vh);margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:#0c0c0e;overflow:hidden}
+.gifp{display:flex;flex-direction:column;height:var(--gifh,min(420px,55vh));margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:#0c0c0e;overflow:hidden}
 .gifh{display:flex;gap:8px;padding:8px}
 .gift{display:flex;gap:6px;padding:0 8px 8px}
 .gt{padding:5px 14px;border-radius:16px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
@@ -193,3 +193,8 @@ body.drag #drop{display:grid}
 .slist .alab{color:var(--mute);font-size:13px;margin:22px 0 2px}.slist .srow{padding:10px 0}.slist .alab+.srow{border-top:0}
 .srow.vol{border-top:0;padding-top:0;justify-content:stretch}.vtop{display:flex;justify-content:space-between;align-items:baseline}
 .vol input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--acc);box-shadow:none}
+.gifrs{flex:none;height:12px;margin-bottom:-4px;cursor:ns-resize;touch-action:none;display:grid;place-items:center}
+.gifrs::after{content:'';width:36px;height:4px;border-radius:2px;background:#3f3f46;transition:background .15s}
+.gifrs:hover::after,.gifrs:focus-visible::after,body.gifdrag .gifrs::after{background:var(--acc)}.gifrs:focus-visible{outline:0}
+body.gifdrag{cursor:ns-resize;user-select:none;-webkit-user-select:none}
+@media(max-width:640px){.gifrs{display:none}} /* phones: the picker already fills the window */

@@ -25,6 +25,22 @@ function setGifSource(s){ // from Settings
  gLabels();gShown='';
  if(!gifp.hidden){gifq.value='';gTab=gRecents().length?'recent':'trending';paintTabs();gShow()}
 }
+/* desktop: drag the bar on top of the picker (or arrow keys on it) to make it taller or shorter; kept per device */
+const gifrs=$('#gifrs'),gMinH=200,gMaxH=()=>Math.max(gMinH,innerHeight-180);
+function gifH(h,save){
+ h=Math.round(Math.min(gMaxH(),Math.max(gMinH,h)));document.documentElement.style.setProperty('--gifh',h+'px');
+ if(save)try{localStorage.setItem('bc_gifh',h)}catch(_){}
+ if(gifStick)toBottom();
+}
+try{const h=+localStorage.getItem('bc_gifh');if(h)gifH(h)}catch(_){}
+gifrs.addEventListener('pointerdown',e=>{
+ if(e.button)return;e.preventDefault();gifrs.setPointerCapture(e.pointerId);
+ const y0=e.clientY,h0=gifp.getBoundingClientRect().height;document.body.classList.add('gifdrag');
+ const mv=ev=>gifH(h0+y0-ev.clientY),up=ev=>{gifrs.removeEventListener('pointermove',mv);gifrs.removeEventListener('pointerup',up);gifrs.removeEventListener('pointercancel',up);
+  document.body.classList.remove('gifdrag');gifH(h0+y0-ev.clientY,true)};
+ gifrs.addEventListener('pointermove',mv);gifrs.addEventListener('pointerup',up);gifrs.addEventListener('pointercancel',up);
+});
+gifrs.addEventListener('keydown',e=>{const d={ArrowUp:20,ArrowDown:-20}[e.key];if(d){e.preventDefault();gifH(gifp.getBoundingClientRect().height+d,true)}});
 function setGif(open){
  if(open&&gifp.hidden)gifStick=stick;
  gifp.hidden=!open;document.body.classList.toggle('gifopen',open);
