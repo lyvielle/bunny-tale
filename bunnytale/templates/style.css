@@ -96,7 +96,7 @@ body.chatpg{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overf
 .pvm.ph{display:grid;place-items:center;aspect-ratio:16/9;background:linear-gradient(135deg,#1c1c22,#2a2a32)}
 .pvm.ph.tiktok{aspect-ratio:3/4;max-height:340px}.pvm.ph.instagram{aspect-ratio:1/1;max-height:300px}
 .pvf{display:block;border:0;border-radius:8px;background:#000;max-width:100%}
-.pvf.youtube{width:100%;aspect-ratio:16/9}.pvf.tiktok{width:325px;height:580px}.pvf.instagram{width:100%;max-width:400px;height:560px;background:#fff}
+.pvf.video{width:100%;max-height:480px}.pvf.youtube{width:100%;aspect-ratio:16/9}.pvf.tiktok{width:325px;height:580px}.pvf.instagram{width:100%;max-width:400px;height:560px;background:#fff}
 #pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);box-shadow:0 8px 24px #000a;z-index:5}
 .comp{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 .compin{max-width:880px;margin:0 auto}

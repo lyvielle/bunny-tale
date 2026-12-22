@@ -19,6 +19,7 @@ _stripes = [threading.Lock() for _ in range(32)]
 YT_RE = re.compile(r"^https?://(?:www\.|m\.|music\.)?(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})")
 TT_RE = re.compile(r"^https?://(?:www\.|m\.)?tiktok\.com/@[\w.\-]+/video/(\d{6,25})")
 IG_RE = re.compile(r"^https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(p|reel|reels|tv)/([\w-]{5,20})")
+VIDEO_EXT = re.compile(r"\.(?:mp4|m4v|webm|mov|ogv)$", re.I)
 IMG_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}
 
 
@@ -145,7 +146,11 @@ def og_data(url):
         pass
     g = lambda *ks: next((p.m[k].strip() for k in ks if p.m.get(k, "").strip()), "")
     img = g("og:image", "twitter:image", "twitter:image:src")
-    return {"site": g("og:site_name") or (urlparse(u).hostname or "").removeprefix("www."),
+    vid, vt = g("og:video:secure_url", "og:video:url", "og:video"), g("og:video:type").lower()
+    vid = urljoin(u, vid) if vid else ""
+    # a plain video file plays in a <video> after a tap; a player page (text/html, e.g. Vimeo) is not framed
+    ok = vid.startswith("https://") and len(vid) < 2048 and (vt.startswith("video/") or (not vt and VIDEO_EXT.search(urlparse(vid).path)))
+    return {"video": vid if ok else None, "site": g("og:site_name") or (urlparse(u).hostname or "").removeprefix("www."),
             "title": g("og:title", "twitter:title") or p.title.strip(), "desc": g("og:description", "twitter:description", "description"),
             "img": urljoin(u, img) if img else None}
 
@@ -194,6 +199,8 @@ def build_preview(url):
         d = og_data(final)
         out.update(site=d.get("site", ""), title=d.get("title", ""), desc=d.get("desc", ""))
         img_url = d.get("img")
+        if d.get("video"):
+            out["embed"] = {"k": "video", "src": d["video"]}
     if img_url:
         try:
             _, st, hd, body = safe_get(img_url, 2_500_000, {"Accept": "image/*"})

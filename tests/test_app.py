@@ -171,6 +171,25 @@ class Features(unittest.TestCase):
         self.assertNotIn(a["id"], AL.ALARMS)
 
 
+class Previews(unittest.TestCase):
+    def preview(self, meta):
+        from unittest import mock
+        from bunnytale import previews as P
+        html = f"<html><head><meta property='og:title' content='T'>{meta}</head></html>".encode()
+        page = ("https://example.com/v", 200, {"Content-Type": "text/html"}, html)
+        with mock.patch.object(P, "safe_get", return_value=page):
+            return P.build_preview("https://example.com/v")
+
+    def test_og_video_file_plays(self):
+        e = self.preview("<meta property='og:video' content='/f/media.mp4'><meta property='og:video:type' content='video/mp4'>")["embed"]
+        self.assertEqual(e, {"k": "video", "src": "https://example.com/f/media.mp4"})
+        self.assertEqual(self.preview("<meta property='og:video' content='https://cdn.example.com/a.webm'>")["embed"]["k"], "video")
+
+    def test_og_video_player_page_not_framed(self):
+        self.assertIsNone(self.preview("<meta property='og:video' content='https://player.example.com/1'><meta property='og:video:type' content='text/html'>")["embed"])
+        self.assertIsNone(self.preview("<meta property='og:video' content='http://example.com/a.mp4'>")["embed"], "plain http")
+
+
 class Scripts(unittest.TestCase):
     """Syntax of everything the browser runs (node catches duplicate let/const, which esprima did not)."""
 

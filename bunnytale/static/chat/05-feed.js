@@ -29,6 +29,11 @@ const pvIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){pvIO
 const urlsOf=t=>{const out=[];for(let u of (t.match(/https?:\/\/[^\s<>"]+/g)||[])){u=u.replace(/[.,;:!?)\]]+$/,'');if(!out.includes(u))out.push(u);if(out.length>=2)break}return out};
 const PLAYER_OK=/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|www\.tiktok\.com\/embed\/v2\/|www\.instagram\.com\/(p|reel|tv)\/)/;
 function player(e,box){
+ if(e.k==='video'){ // a site's own video file (og:video): loaded from that site only now, after the tap
+  if(!/^https:\/\//.test(e.src))return;
+  const v=document.createElement('video');v.className='pvf video';v.src=e.src;v.controls=v.autoplay=v.playsInline=true;
+  box.onclick=null;box.className='';box.replaceChildren(v);return;
+ }
  if(!PLAYER_OK.test(e.src))return;
  const f=document.createElement('iframe');
  f.src=e.src;f.className='pvf '+e.k;f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write';
@@ -55,7 +60,7 @@ function card(j,u,collapsed){
   }
  };
  fill();
- h.onclick=e=>{e.stopPropagation();const nowCol=c.classList.toggle('col');if(nowCol&&body.querySelector('iframe'))fill();if(stick)toBottom()};
+ h.onclick=e=>{e.stopPropagation();const nowCol=c.classList.toggle('col');if(nowCol&&body.querySelector('iframe,video'))fill();if(stick)toBottom()};
  c.appendChild(h);c.appendChild(body);return c;
 }
 function addPreview(host,u){
