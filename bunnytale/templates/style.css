@@ -189,6 +189,8 @@ body.drag #drop{display:grid}
 .pinbar:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}body.gifopen .pinbar{display:none}
 .newdiv{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--acc);font-size:12px;font-weight:600}
 .newdiv::before,.newdiv::after{content:'';flex:1;height:1px;background:#8b5cf655}
+.mcard .btn.wide{width:100%;margin:0 0 12px}
+.mcard p.when{color:var(--mute);font-size:13px;margin:6px 2px 0}
 .mpicks{display:grid;gap:12px;margin:14px 2px 20px}.gopt.mpick{margin:0;padding:0;border:0;font-size:15px;color:var(--text)}
 .slist .alab{color:var(--mute);font-size:13px;margin:22px 0 2px}.slist .srow{padding:10px 0}.slist .alab+.srow{border-top:0}
 .srow.vol{border-top:0;padding-top:0;justify-content:stretch}.vtop{display:flex;justify-content:space-between;align-items:baseline}

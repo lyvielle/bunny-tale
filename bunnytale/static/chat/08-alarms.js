@@ -9,45 +9,48 @@ function alarmBeep(){
    g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.2,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+.16);
    o.connect(g);g.connect(actx.destination);o.start(t+d);o.stop(t+d+.18)})}catch(_){}
 }
-/* "Send an alarm": wake someone now, or Schedule one: a time and any members, yourself included */
+/* "Send an alarm": confirm waking the other member (with more members, pick one first), or Schedule one for a time */
 let schedView=null; // set while the schedule list is open: the live 'sched' event refreshes it
-const localIso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); // for datetime-local
 const fmtAt=t=>new Date(t).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const nextAt=v=>{const [h,m]=v.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d}; // like an alarm clock: the next time it's h:m
 async function sendAlarm(){
  const r=await fetch('/alarm/targets');if(r.status===401)return relogin();
  if(!r.ok)return toast(await r.text()||'Could not load the members');
  const ts=await r.json(),others=ts.filter(t=>!t.me);
- const o=el('div','modal'),c=el('div','mcard set');o.appendChild(c);
+ const o=el('div','modal'),c=el('div','mcard');o.appendChild(c);
  const k=e=>{if(e.key==='Escape')close()},close=()=>{o.remove();removeEventListener('keydown',k);schedView=null};
  o.onclick=e=>{if(e.target===o)close()};addEventListener('keydown',k);document.body.appendChild(o);
  const btn=(t,cls,fn,icon)=>{const b=el('button','btn '+cls);b.type='button';if(icon)b.appendChild(svg(icon));if(t)b.appendChild(el('span','',t));b.onclick=fn;return b};
- const now=()=>{
-  schedView=null;c.replaceChildren(el('h3','','Send an alarm'));
-  if(others.length){
-   c.appendChild(el('p','','Who do you want to wake?'));const l=el('div','mlist');
-   others.forEach(t=>l.appendChild(btn(t.n,'ghost',async()=>{
-    const w=Math.ceil((alarmCool-Date.now())/1000);if(w>0)return toast('Please wait '+w+' s before sending another alarm');
-    close();
-    if(!await confirmBox('Wake '+t.n+' with an alarm?','Their phone (or browser) rings until they snooze or dismiss it, for at most 1:30.','Send alarm'))return;
-    const s=await fetch('/alarm/send',{method:'POST',headers:JH,body:JSON.stringify({to:t.u})});
-    if(s.status===401)return relogin();
-    if(!s.ok)return toast(await s.text()||'Could not send the alarm');
-    alarmCool=Date.now()+((await s.json()).cool||30)*1000;
-   },'user')));
-   c.appendChild(l);
-  }else c.appendChild(el('p','','Nobody else to wake yet: the others have to open Bunny Tale once first. You can still schedule an alarm for yourself.'));
-  const a=el('div','macts');a.appendChild(btn('Cancel','ghost',close));a.appendChild(btn('Schedule','',sched,'clock'));c.appendChild(a);
+ const acts=(...bs)=>{const a=el('div','macts');bs.forEach(b=>a.appendChild(b));c.appendChild(a);return bs[bs.length-1]};
+ const confirm=t=>{
+  schedView=null;c.className='mcard';c.replaceChildren(el('h3','','Wake '+t.n+' with an alarm?'),el('p','','Their phone (or browser) rings until they snooze or dismiss it, for at most 1:30.'));
+  c.appendChild(btn('Schedule for later','ghost wide',()=>sched(t),'clock')); // its own row: three buttons don't fit a phone
+  acts(btn('Cancel','ghost',close),btn('Send alarm','red',async()=>{
+   const w=Math.ceil((alarmCool-Date.now())/1000);if(w>0)return toast('Please wait '+w+' s before sending another alarm');
+   close();
+   const s=await fetch('/alarm/send',{method:'POST',headers:JH,body:JSON.stringify({to:t.u})});
+   if(s.status===401)return relogin();
+   if(!s.ok)return toast(await s.text()||'Could not send the alarm');
+   alarmCool=Date.now()+((await s.json()).cool||30)*1000;
+  })).focus();
  };
- const sched=()=>{
-  c.replaceChildren(el('h3','','Schedule an alarm'));
+ const start=()=>{
+  if(others.length===1)return confirm(others[0]);
+  schedView=null;c.className='mcard';c.replaceChildren(el('h3','','Send an alarm'));
+  if(others.length){c.appendChild(el('p','','Who do you want to wake?'));const l=el('div','mlist');others.forEach(t=>l.appendChild(btn(t.n,'ghost',()=>confirm(t),'user')));c.appendChild(l)}
+  else c.appendChild(el('p','','Nobody else to wake yet: the others have to open Bunny Tale once first. You can still schedule an alarm for yourself.'));
+  c.appendChild(btn('Schedule for later','ghost wide',()=>sched(),'clock'));acts(btn('Cancel','ghost',close));
+ };
+ const sched=pre=>{
+  c.className='mcard set';c.replaceChildren(el('h3','','Schedule an alarm'));
   c.appendChild(el('p','','It rings at this time for everyone you pick, like an alarm sent right then.'));
-  const when=el('input');when.type='datetime-local';when.min=localIso(new Date());
-  const t7=new Date();t7.setHours(7,0,0,0);if(t7<=new Date())t7.setDate(t7.getDate()+1);when.value=localIso(t7); // the next 7:00
-  c.appendChild(when);
+  const when=el('input'),day=el('p','when');when.type='time';when.value='07:00';
+  const show=()=>{day.textContent=when.value?'Rings '+fmtAt(nextAt(when.value)):''};when.oninput=show;show();
+  c.appendChild(when);c.appendChild(day);
   const picks=el('div','mpicks'),chosen=new Set();
   const go=btn('Schedule','',async()=>{
-   const at=new Date(when.value).getTime();
-   if(!(at>Date.now()))return toast('Pick a time in the future');
+   if(!when.value)return toast('Pick a time');
+   const at=nextAt(when.value).getTime();
    go.disabled=true;
    const q=await fetch('/alarm/sched',{method:'POST',headers:JH,body:JSON.stringify({at,to:[...chosen]})}).catch(()=>null);
    go.disabled=!chosen.size;
@@ -57,10 +60,10 @@ async function sendAlarm(){
    paint(await q.json());
   });go.disabled=true;
   ts.forEach(t=>{const lb=el('label','gopt mpick'),cb=el('input');cb.type='checkbox';
+   if(pre?t.u===pre.u:others.length===0&&t.me){cb.checked=true;chosen.add(t.u)}
    cb.onchange=()=>{cb.checked?chosen.add(t.u):chosen.delete(t.u);go.disabled=!chosen.size};
    lb.appendChild(cb);lb.appendChild(document.createTextNode(t.me?'You':t.n));picks.appendChild(lb)});
-  c.appendChild(picks);
-  const a=el('div','macts');a.appendChild(btn('Back','ghost',now));a.appendChild(go);c.appendChild(a);
+  go.disabled=!chosen.size;c.appendChild(picks);acts(btn('Back','ghost',pre&&others.length===1?()=>confirm(pre):start),go);
   const list=el('div','slist');c.appendChild(list);
   const paint=xs=>{
    list.replaceChildren();if(!xs.length)return;list.appendChild(el('div','alab','Scheduled'));
@@ -77,7 +80,7 @@ async function sendAlarm(){
   };
   schedView=async()=>{try{const q=await fetch('/alarm/sched');if(q.ok)paint(await q.json())}catch(_){}};schedView();
  };
- now();
+ start();
 }
 $('#malarm').onclick=()=>{amenu.hidden=true;sendAlarm()};
 function showAlarm(a){
