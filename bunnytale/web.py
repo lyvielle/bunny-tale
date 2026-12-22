@@ -124,7 +124,8 @@ def manifest():
 
 @app.route("/sw.js")
 def sw():
-    return Response(SW_JS, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
+    # the icon address changes with the icons, so notifications (and the worker itself) pick up a new icon
+    return Response(SW_JS.replace("'/icon-192.png'", f"'/icon-192.png?v={ICON_V}'"), mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.route("/app.js")

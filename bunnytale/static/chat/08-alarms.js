@@ -11,8 +11,9 @@ function alarmBeep(){
 }
 /* "Send an alarm": confirm waking the other member (with more members, pick one first), or Schedule one for a time */
 let schedView=null; // set while the schedule list is open: the live 'sched' event refreshes it
-const fmtAt=t=>new Date(t).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-const nextAt=v=>{const [h,m]=v.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d}; // like an alarm clock: the next time it's h:m
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const dayLabel=d=>d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
+const fmtAt=t=>{const d=new Date(t);return dayLabel(d)+', '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
 async function sendAlarm(){
  const r=await fetch('/alarm/targets');if(r.status===401)return relogin();
  if(!r.ok)return toast(await r.text()||'Could not load the members');
@@ -44,13 +45,17 @@ async function sendAlarm(){
  const sched=pre=>{
   c.className='mcard set';c.replaceChildren(el('h3','','Schedule an alarm'));
   c.appendChild(el('p','','It rings at this time for everyone you pick, like an alarm sent right then.'));
-  const when=el('input'),day=el('p','when');when.type='time';when.value='07:00';
-  const show=()=>{day.textContent=when.value?'Rings '+fmtAt(nextAt(when.value)):''};when.oninput=show;show();
-  c.appendChild(when);c.appendChild(day);
+  const row=el('div','whenrow'),day=el('select'),when=el('input');when.type='time';day.setAttribute('aria-label','Day');when.setAttribute('aria-label','Time');
+  for(let i=0;i<30;i++){const d=new Date();d.setDate(d.getDate()+i);const op=el('option','',dayLabel(d));op.value=i;day.appendChild(op)} // the server takes up to 30 days ahead
+  const d0=new Date(Date.now()+3600000);d0.setMinutes(0,0,0);day.value=d0.getDate()===new Date().getDate()?0:1;when.value=hm(d0); // the next full hour
+  const atOf=()=>{if(!when.value)return 0;const [h,m]=when.value.split(':').map(Number),d=new Date();d.setDate(d.getDate()+ +day.value);d.setHours(h,m,0,0);return d.getTime()};
+  const lim=()=>{when.min=day.value==='0'?hm(new Date(Date.now()+60000)):'';if(when.min&&when.value&&when.value<when.min)when.value=when.min}; // today: not before the next minute
+  day.onchange=when.onchange=lim;lim();
+  row.appendChild(day);row.appendChild(when);c.appendChild(row);
   const picks=el('div','mpicks'),chosen=new Set();
   const go=btn('Schedule','',async()=>{
-   if(!when.value)return toast('Pick a time');
-   const at=nextAt(when.value).getTime();
+   lim();const at=atOf();
+   if(!(at>Date.now()))return toast('Pick a time later than now');
    go.disabled=true;
    const q=await fetch('/alarm/sched',{method:'POST',headers:JH,body:JSON.stringify({at,to:[...chosen]})}).catch(()=>null);
    go.disabled=!chosen.size;
