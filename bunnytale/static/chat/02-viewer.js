@@ -20,7 +20,7 @@ function lightbox(url,name,list,at){
  let s=1,fit=1,tx=0,ty=0,drag=0,moved=0,pd=0,multi=false,busy=false,vx=0,lt=0,t0=null;const P=new Map();
  const W=()=>o.clientWidth,H=()=>o.clientHeight,fitOf=q=>Math.min(1,W()*.9/q.nw,H()*.86/q.nh); // a margin all around, like a card
  // every photo loads at once (the group's cards already have most of them cached), so swiping never waits
- const S=list.map((it,k)=>{const v=!!it.v,e=el(v?'video':'img'),q={i:e,nw:0,nh:0,k,v};e.dataset.n=it.n;
+ const S=list.map((it,k)=>{const v=!!it.v,e=el(v?'video':'img'),q={i:e,nw:0,nh:0,k,v};e.dataset.n=it.n;if(it.r)e.dataset.r=it.r;
   const ok=()=>{q.nw=(v?e.videoWidth:e.naturalWidth)||640;q.nh=(v?e.videoHeight:e.naturalHeight)||360;if(!v)e.decode().catch(()=>{});if(k===cur)center();else place()};
   if(v){e.controls=true;e.playsInline=true;e.preload='metadata';e.onloadedmetadata=ok}else{e.draggable=false;e.decoding='async';e.onload=ok}
   e.onerror=()=>{if(k===cur)o.classList.remove('ld')};

@@ -36,22 +36,25 @@ function linkify(node,text){
   });
  });
 }
+/* photos / videos this page just uploaded are shown from the device's own file (blob URL): the sender doesn't download
+   again what it sent (full-size camera photos took ~10 s over mobile data). data-r keeps the server address for saving */
+const LOCAL=new Map(),mediaSrc=r=>LOCAL.get(r)||'/media/'+r;
 function media(a){
  const url='/media/'+a.r,box=el('div','att');
  const done=()=>{box.classList.remove('ld');if(stick)toBottom()}; // a grey card with a spinner until the photo / video can be shown
- if(a.k==='image'){box.classList.add('ld');const i=el('img');i.loading='lazy';i.alt=a.n;i.dataset.n=a.n;i.onload=i.onerror=done;i.src=url;i.onclick=()=>lightbox(url,a.n);box.appendChild(i)}
+ if(a.k==='image'){box.classList.add('ld');const i=el('img');i.loading='lazy';i.alt=a.n;i.dataset.n=a.n;i.onload=i.onerror=done;i.src=mediaSrc(a.r);i.dataset.r=url;i.onclick=()=>lightbox(mediaSrc(a.r),a.n,[{url:mediaSrc(a.r),r:url,n:a.n}]);box.appendChild(i)}
  else if(a.k==='video'){box.classList.add('ld');const v=el('video');v.controls=true;v.preload='metadata';v.playsInline=true;v.dataset.n=a.n;v.onloadedmetadata=v.onerror=done;
-  v.src=url+(window.BunnyApp?'#t=0.1':''); /* the app's WebView shows no first frame until something seeks into the video */box.appendChild(v)}
+  v.dataset.r=url;v.src=mediaSrc(a.r)+(window.BunnyApp?'#t=0.1':''); /* the app's WebView shows no first frame until something seeks into the video */box.appendChild(v)}
  else if(a.k==='audio'){const u=el('audio');u.controls=true;u.preload='none';u.src=url;fixDur(u);box.appendChild(u)}
  else{const l=el('a','fchip');l.href=url+'?dl=1&n='+encodeURIComponent(a.n);l.appendChild(svg('file'));l.appendChild(el('span','nm',a.n));l.appendChild(el('span','sz',human(a.z||0)));l.appendChild(svg('download'));box.appendChild(l)}
  return box;
 }
 /* photos / videos sent as a group: overlapping cards (2: side by side, 3: a cascade, 4+: a stack), tapping one opens the viewer to swipe through all */
 function group(as){
- const list=as.map(a=>({url:'/media/'+a.r,n:a.n,v:a.k==='video'})),box=el('div','att grp'),st=el('div','gst n'+Math.min(as.length,4));
+ const list=as.map(a=>({url:mediaSrc(a.r),r:'/media/'+a.r,n:a.n,v:a.k==='video'})),box=el('div','att grp'),st=el('div','gst n'+Math.min(as.length,4));
  const nv=list.filter(x=>x.v).length,np=list.length-nv;
  box.appendChild(el('div','gl',[np?np+(np>1?' photos':' photo'):'',nv?nv+(nv>1?' videos':' video'):''].filter(Boolean).join(', ')));
- list.slice(0,3).forEach((it,k)=>{const c=el('div','gc ld'),e=el(it.v?'video':'img'),done=()=>c.classList.remove('ld');e.dataset.n=it.n;
+ list.slice(0,3).forEach((it,k)=>{const c=el('div','gc ld'),e=el(it.v?'video':'img'),done=()=>c.classList.remove('ld');e.dataset.n=it.n;e.dataset.r=it.r;
   if(it.v){e.muted=true;e.playsInline=true;e.preload='metadata';e.onloadeddata=e.onloadedmetadata=e.onerror=done;e.src=it.url+'#t=0.1'} // #t: show a first frame
   else{e.loading='lazy';e.alt=it.n;e.draggable=false;e.onload=e.onerror=done;e.src=it.url}
   c.onclick=()=>lightbox(it.url,it.n,list,k);c.appendChild(e);if(it.v){const pl=el('span','gplay');pl.appendChild(svg('play'));c.appendChild(pl)}st.appendChild(c)});

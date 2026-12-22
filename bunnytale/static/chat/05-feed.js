@@ -226,7 +226,7 @@ if(window.BunnyApp&&BunnyApp.download){ // the app has no browser menu: long-pre
  const dl={t:0,x:0,y:0},pick=e=>e.target.closest&&e.target.closest('.att img,.att video,.lb img,.lb video');
  const stop=()=>{clearTimeout(dl.t);dl.t=0};
  document.addEventListener('touchstart',e=>{stop();const m=e.touches.length===1&&pick(e);if(!m)return;
-  const u=new URL(m.currentSrc||m.src,location.href);if(u.origin!==location.origin||!u.pathname.startsWith('/media/'))return;
+  const u=new URL(m.dataset.r||m.currentSrc||m.src,location.href);if(u.origin!==location.origin||!u.pathname.startsWith('/media/'))return;
   dl.x=e.touches[0].clientX;dl.y=e.touches[0].clientY;
   dl.t=setTimeout(async()=>{dl.t=0;if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
    const n=m.dataset.n||u.pathname.slice(7),vid=m.tagName==='VIDEO';

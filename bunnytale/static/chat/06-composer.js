@@ -45,7 +45,7 @@ function addFiles(list){
  if(locked){toast('The chat was just wiped, please wait a moment');return}
  for(const f of list){
   if(pend.length>=10){toast('Up to 10 attachments per message');break}
-  const p={name:f.name||'file',size:f.size,ref:null,err:false,vis:isVis(f.name),vid:/^video\//.test(f.type||'')||/\.(mp4|webm|m4v|mov|ogv)$/i.test(f.name||'')};pend.push(p);
+  const p={file:f,name:f.name||'file',size:f.size,ref:null,err:false,vis:isVis(f.name),vid:/^video\//.test(f.type||'')||/\.(mp4|webm|m4v|mov|ogv)$/i.test(f.name||'')};pend.push(p);
   const chip=el('div','chip'),bar=el('i','pb'),x=el('button','del');
   x.type='button';x.appendChild(svg('x'));x.onclick=()=>dropPending(p);
   chip.appendChild(svg('file'));chip.appendChild(el('span','nm',p.name));chip.appendChild(x);chip.appendChild(bar);
@@ -69,6 +69,7 @@ function send(){
  if(editing)return doEdit();
  if(sendb.disabled)return;
  const text=ta.value.trim(),ready=pend.filter(p=>p.ref);
+ ready.forEach(p=>{if(p.vis&&!LOCAL.has(p.ref))try{LOCAL.set(p.ref,URL.createObjectURL(p.file))}catch(_){}});
  const had=kbd||document.activeElement===ta&&!coarse(); // keyboard was open: keep it open
  enqueue({text,reply:reply?reply.id:null,q:reply?{s:reply.s,t:reply.t}:null,gif:null,
   media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size})),grp:grp&&ready.filter(p=>p.vis).length>1});
