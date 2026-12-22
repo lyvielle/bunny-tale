@@ -1,0 +1,26 @@
+<header class=bar>{% include "brand.html" %}<div class=rt><span id=st class=st title=Live></span>
+<button id=srb class="btn ghost sm" title="Search"><svg viewBox="0 0 24 24">{{I.search|safe}}</svg></button>
+<button id=setb class="btn ghost sm" title="Settings"><svg viewBox="0 0 24 24">{{I.sliders|safe}}</svg></button>
+<button id=wipeb class="btn ghost sm danger" title="Wipe chat"><svg viewBox="0 0 24 24">{{I.trash|safe}}</svg></button>
+<a id=logoutb class="btn ghost sm" href=/logout title="Logout"><svg viewBox="0 0 24 24">{{I.logout|safe}}</svg></a></div></header>
+<div class=wrap><div class=scroll id=scroll><div class=inner>
+<button id=older class="btn ghost sm" hidden>Load older</button><div id=msgs></div><div id=empty class=empty hidden>No messages yet. Say hi!</div></div></div>
+<button id=pill class=btn hidden><svg viewBox="0 0 24 24">{{I.down|safe}}</svg>New messages</button>
+<div id=srch class=srch hidden><div class=srh><input id=sq placeholder="Search messages" autocomplete=off maxlength=100 enterkeyhint=search><button type=button id=sx class="btn ghost sm" title=Close><svg viewBox="0 0 24 24">{{I.x|safe}}</svg></button></div><div id=sres class=sres></div></div></div>
+<div class=comp><div class=compin>
+<div id=gifp class=gifp hidden><div class=gifh><input id=gifq placeholder="Search GIPHY" autocomplete=off><button type=button id=gifx class="btn ghost sm" title=Close><svg viewBox="0 0 24 24">{{I.x|safe}}</svg></button></div>
+<div class=gift><button type=button id=tabr class=gt>Recent</button><button type=button id=tabt class=gt>Trending</button></div>
+<div id=gifg class=gifg><div id=gifin class=gifin></div><div id=gifmsg class=gds></div></div><div class=gpw id=gpw></div></div>
+<div id=lockmsg class=lockmsg hidden>Chat wiped. You can write again in <b id=lockn>5</b>s</div>
+<div id=rbar class=rbar hidden></div><div id=recbar class=recbar hidden></div><div id=pend class=pend hidden></div>
+<form id=cform onsubmit="return false"><input type=file id=file multiple hidden><input type=file id=media accept="image/*,video/*" multiple hidden>
+<button type=button id=attach class="btn ghost" title=Attach><svg viewBox="0 0 24 24">{{I.clip|safe}}</svg></button>
+<div id=amenu class=amenu hidden><button type=button id=mmedia><svg viewBox="0 0 24 24">{{I.image|safe}}</svg>Attach media</button>
+<button type=button id=mfile><svg viewBox="0 0 24 24">{{I.clip|safe}}</svg>Attach file</button>
+<button type=button id=mgif><span class=gb>GIF</span>Send a GIF</button>
+<button type=button id=mrec><svg viewBox="0 0 24 24">{{I.mic|safe}}</svg>Record voice</button>
+<button type=button id=malarm><svg viewBox="0 0 24 24">{{I.alarm|safe}}</svg>Send alarm</button></div>
+<textarea id=ta rows=1 maxlength=4000 placeholder="Message" autocomplete=off></textarea>
+<button type=button id=sendb class=btn title=Send disabled><svg viewBox="0 0 24 24">{{I.send|safe}}</svg></button></form></div></div>
+<div id=drop>Drop files to attach</div><div id=toasts class=tst></div>
+<script>window.ME={{me|tojson}};window.IC={{I|tojson}}</script><script src="/app.js?v={{ver}}"></script>

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py ./
+COPY bunnytale ./bunnytale
 COPY icons ./icons
 COPY sounds ./sounds
 RUN mkdir -p /data

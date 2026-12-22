@@ -9,11 +9,11 @@ TMP = tempfile.mkdtemp(prefix="bunnytale-test-")
 os.environ.update(DATA_DIR=TMP, HWID_SALT="test", SECRET_KEY="test", AUTOWIPE_HOURS="0",
                   BUNNY_API="http://127.0.0.1:9", FCM_SERVICE_ACCOUNT="")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import app as A  # noqa: E402
+from bunnytale import app as APP, auth as AU, store as ST  # noqa: E402
 
 logging.getLogger("werkzeug").setLevel(logging.ERROR)  # no request log in the output
-A._master = os.urandom(32)  # instead of the key file on Bunny
-A.check_db(A._master)
+ST._master = os.urandom(32)  # instead of the key file on Bunny
+ST.check_db(ST._master)
 EMAIL = "tester@example.com"
 CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, (
     "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"))), None)
@@ -22,12 +22,12 @@ CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, (
 def new_sid():
     sid = secrets.token_hex(16)
     now = time.time()
-    A.SESS[sid] = {"email": EMAIL, "name": "tester", "last": now, "chk": now, "stay": True}
+    AU.SESS[sid] = {"email": EMAIL, "name": "tester", "last": now, "chk": now, "stay": True}
     return sid
 
 
 def client(sid=None, gate=False):
-    c = A.app.test_client()
+    c = APP.test_client()
     if sid:
         with c.session_transaction() as s:
             s["sid"] = sid
@@ -62,7 +62,7 @@ class Pages(unittest.TestCase):
         r = client(new_sid()).get("/")
         self.assertEqual(r.status_code, 200)
         me = json.loads(re.search(r"window\.ME=(\{.*?\});window\.IC", r.text).group(1))
-        self.assertEqual(me["uid"], A.uid_of(EMAIL))
+        self.assertEqual(me["uid"], ST.uid_of(EMAIL))
 
     def test_gate_page(self):
         r = client(new_sid(), gate=True).get("/")
@@ -115,7 +115,7 @@ class Browser(unittest.TestCase):
             if env["PATH_INFO"] == "/events":  # the live stream never ends, and Chrome's virtual time waits for open requests
                 start("204 No Content", [])
                 return [b""]
-            return A.app(env, start)
+            return APP(env, start)
 
         cls.srv = make_server("127.0.0.1", 0, wsgi, threaded=True)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -136,7 +136,7 @@ class Browser(unittest.TestCase):
         return r.stdout
 
     def session_cookie(self, sid):
-        return A.app.config["SESSION_COOKIE_NAME"] + "=" + A.app.session_interface.get_signing_serializer(A.app).dumps({"sid": sid})
+        return APP.config["SESSION_COOKIE_NAME"] + "=" + APP.session_interface.get_signing_serializer(APP).dumps({"sid": sid})
 
     def test_chat_loads(self):
         sid = new_sid()

@@ -1,0 +1,40 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name=robots content="noindex,nofollow"><title>502 Bad Gateway</title>
+<link rel=icon href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23dc2626'/%3E%3Cpath d='M12 6v7M12 16.5v.5' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;background:#f5f6f8;color:#1f2937;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.box{max-width:480px;width:100%}
+#i{width:112px;height:112px;margin:0 auto 18px;display:block;cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.code{font-size:80px;font-weight:800;color:#dc2626;line-height:1;letter-spacing:-3px}
+h1{font-size:28px;margin:10px 0 14px;font-weight:700}
+p{color:#4b5563;margin:0 0 10px}
+button{margin-top:14px;background:#1f2937;color:#fff;border:0;border-radius:8px;padding:11px 22px;font:inherit;font-weight:600;cursor:pointer}
+button:hover{background:#111827}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:13px}
+</style>
+<body><div class=box>
+<svg id="i" viewBox="0 0 112 112" aria-hidden="true">
+<rect x="14" y="22" width="84" height="30" rx="7" fill="#e5e7eb" stroke="#9ca3af" stroke-width="2.5" />
+<rect x="14" y="60" width="84" height="30" rx="7" fill="#e5e7eb" stroke="#9ca3af" stroke-width="2.5" />
+<circle cx="30" cy="37" r="4" fill="#9ca3af"/><circle cx="30" cy="75" r="4" fill="#dc2626"/>
+<rect x="44" y="34" width="34" height="6" rx="3" fill="#cbd5e1"/><rect x="44" y="72" width="34" height="6" rx="3" fill="#cbd5e1"/>
+<circle cx="88" cy="88" r="20" fill="#dc2626" stroke="#f5f6f8" stroke-width="4" />
+<path d="M80 80l16 16M96 80L80 96" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+</svg>
+<div class=code>502</div>
+<h1>Bad Gateway</h1>
+<p>The server received an invalid response from another server while trying to load this page.</p>
+<p>This is usually temporary. Please wait a few minutes and try again.</p>
+<button onclick="location.reload()">Try again</button>
+<div class=foot>Error 502 &middot; nginx</div>
+</div>
+<script>
+/* unlock: tap the left half, tap the right half, then hold the icon (each step within 3 s) */
+(function(){var s=0,t=0,h,i=document.getElementById('i'),stop=function(){clearTimeout(h)};
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+document.addEventListener('pointerdown',function(e){var now=Date.now();if(now-t>3000)s=0;t=now;stop();
+if(i.contains(e.target)){if(s===2)h=setTimeout(function(){s=0;fetch('/gate/pass',{method:'POST'}).then(function(){location.replace('/')})},500);else s=0;return}
+s=e.clientX<innerWidth/2?1:(s===1?2:0)});
+document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop)})();
+</script></html>

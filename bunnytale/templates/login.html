@@ -1,0 +1,8 @@
+<div class=card>{% include "brand.html" %}
+<h1>Welcome back</h1><p class=sub>Sign in to join the chat</p><form method=post>
+<input type=hidden name=next value="{{nxt}}">
+<input name=license placeholder="License ID" value="{{lic}}" autocomplete=off autocapitalize=off autocorrect=off spellcheck=false required>
+<input name=email type=email placeholder=Email value="{{em}}" autocomplete=username autocapitalize=off autocorrect=off spellcheck=false required>
+<input name=password type=password placeholder=Password autocomplete=current-password {% if em %}autofocus{% endif %} required>
+<label class=chk><input type=checkbox name=stay checked>Stay signed in</label>
+<button class=btn>Sign in</button></form></div>

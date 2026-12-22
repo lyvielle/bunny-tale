@@ -103,7 +103,20 @@ Put it behind a reverse proxy with HTTPS: service worker, microphone access, pus
 
 | Path | Content |
 |---|---|
-| `app.py` | The whole application: Flask routes, crypto, push, HTML/CSS/JS templates, service worker |
+| `app.py` | Entry point (`gunicorn app:app`) |
+| `bunnytale/config.py` | Settings from the environment |
+| `bunnytale/web.py` | Flask app, page rendering, icons, the fake error screen (gate), PWA files |
+| `bunnytale/auth.py` | Bunny login, shared sessions per account, "stay signed in" |
+| `bunnytale/store.py` | Encryption keys and the SQLite database |
+| `bunnytale/live.py` | Live updates (server-sent events), presence, idle auto-wipe |
+| `bunnytale/chat.py` | The chat page and message routes |
+| `bunnytale/media.py` | Attachments |
+| `bunnytale/previews.py` | Link previews |
+| `bunnytale/push.py` | Web push and FCM |
+| `bunnytale/alarms.py` | Alarms |
+| `bunnytale/templates/` | HTML pages and the stylesheet |
+| `bunnytale/static/chat/` | The chat script in parts, served joined as one file (`/app.js`) in name order |
+| `bunnytale/static/sw.js`, `gate.html` | Service worker, fake error screen |
 | `sounds/` | `notification.wav`, the message sound (optional; without it the setting is hidden) |
 | `icons/` | PWA icons (`icon-192.png`, `icon-512.png`, `icon-maskable.png`, `favicon.ico`) |
 | `Dockerfile`, `docker-compose.yml` | Container build and example deployment |
