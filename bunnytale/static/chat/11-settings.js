@@ -19,7 +19,15 @@ function settings(){
  nr.appendChild(el('span','ds','Leave empty to use your default name.'));c.appendChild(nr);
  if(canPush)c.appendChild(switchRow('Notifications','Get notified about new messages while you are not looking at the chat.',pushOn,on=>pushSet(on)));
  else{const r=el('div','srow');const t=el('div','tx');t.appendChild(el('b','','Notifications'));t.appendChild(el('span','ds','Not available here. On iPhone, add the app to your home screen first.'));r.appendChild(t);c.appendChild(r)}
- if(ding)c.appendChild(switchRow('Message sound','Play a sound when a message from someone else arrives while the app is open.',sndOn(),async on=>{try{localStorage.setItem('bc_snd',on?'1':'0')}catch(_){}if(on)playDing(true);return on}));
+ if(ding){
+  const vr=el('div','srow col vol'),top=el('div','vtop'),pct=el('span','ds'),rg=el('input');
+  rg.type='range';rg.min=0;rg.max=100;rg.step=5;rg.value=sndVol();rg.setAttribute('aria-label','Message sound volume');
+  const show=()=>{pct.textContent=rg.value+' %'};show();vr.hidden=!sndOn();
+  top.appendChild(el('b','','Volume'));top.appendChild(pct);vr.appendChild(top);vr.appendChild(rg);
+  rg.oninput=show;rg.onchange=()=>{try{localStorage.setItem('bc_vol',rg.value)}catch(_){}playDing(true)}; // a preview on release
+  c.appendChild(switchRow('Message sound','Play a sound when a message from someone else arrives while the app is open.',sndOn(),async on=>{try{localStorage.setItem('bc_snd',on?'1':'0')}catch(_){}vr.hidden=!on;if(on)playDing(true);return on}));
+  c.appendChild(vr);
+ }
  c.appendChild(switchRow('Link previews','Show cards for links. The server fetches them for you; a player only loads, straight from its site, when you tap it.',pvOn(),async on=>{try{localStorage.setItem('bc_pv',on?'1':'0')}catch(_){}return on}));
  c.appendChild(switchRow('Auto-collapse embeds','Link cards start collapsed. Tap a card\'s header to open or close it.',pvCol(),async on=>{try{localStorage.setItem('bc_pvc',on?'1':'0')}catch(_){}return on}));
  if(GPS.length>1){

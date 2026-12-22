@@ -18,7 +18,7 @@ It is the sibling of *Bunny Interactive* (the file-manager web client) and share
 - Replies (also by swiping), hearts, delete own messages, nicknames, link previews and tap-to-load embeds
 - Pinned messages: pin / unpin from a message's actions; a bar under the header shows them, a tap jumps to one and shows the next (anyone can pin and unpin)
 - Read position per member, the same on every device: a "New messages" line above the first unread message, the unread count in the tab title and on the app icon (where the browser supports badges)
-- Message sound while the app is open (per-device switch in Settings)
+- Message sound while the app is open (per-device switch and volume in Settings)
 - Opt-in web push notifications (own VAPID / RFC 8291 implementation, no third-party SDK)
 - Leave chat (Settings): sign out on all devices and leave the member list (alarm targets); messages stay
 - Alarms: wake another member ("Send alarm" in the attach menu, 30 s cooldown). It rings full screen in the Android app, or in the browser when they have no app; snooze (5 min, 10 min, 30 min or 1 h), dismiss and timeout (1:30) are posted to the chat. *Schedule* in the same window sets an alarm for a date and time (up to 30 days ahead) for any members, yourself included; the people it will wake see it in the chat, and anyone can see and cancel their own schedules there (a member it is set for can take themselves off). Your own alarms stay out of the chat

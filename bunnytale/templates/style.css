@@ -191,3 +191,5 @@ body.drag #drop{display:grid}
 .newdiv::before,.newdiv::after{content:'';flex:1;height:1px;background:#8b5cf655}
 .mpicks{display:grid;gap:12px;margin:14px 2px 20px}.gopt.mpick{margin:0;padding:0;border:0;font-size:15px;color:var(--text)}
 .slist .alab{color:var(--mute);font-size:13px;margin:22px 0 2px}.slist .srow{padding:10px 0}.slist .alab+.srow{border-top:0}
+.srow.vol{border-top:0;padding-top:0;justify-content:stretch}.vtop{display:flex;justify-content:space-between;align-items:baseline}
+.vol input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--acc);box-shadow:none}

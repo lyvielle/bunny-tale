@@ -14,10 +14,11 @@ if(ding){
  const unlock=()=>{removeEventListener('pointerdown',unlock,true);removeEventListener('keydown',unlock,true);sndCtx()};
  addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
 }
+const sndVol=()=>{let v=45;try{v=+(localStorage.getItem('bc_vol')??45)}catch(_){}return v>=0&&v<=100?v:45}; // percent, per device; 45 = the old fixed level
 function playDing(force){
  if(!ding||(!force&&(!sndOn()||Date.now()-lastDing<800)))return;
  lastDing=Date.now();const c=sndCtx();if(!c)return;
- dbuf.then(b=>{const s=c.createBufferSource(),g=c.createGain();g.gain.value=.45;s.buffer=b;s.connect(g).connect(c.destination);s.start()}).catch(()=>{});
+ dbuf.then(b=>{const s=c.createBufferSource(),g=c.createGain();g.gain.value=sndVol()/100;s.buffer=b;s.connect(g).connect(c.destination);s.start()}).catch(()=>{});
 }
 const pvOn=()=>{try{return localStorage.getItem('bc_pv')!=='0'}catch(_){return true}};
 const pvCol=()=>{try{return localStorage.getItem('bc_pvc')==='1'}catch(_){return false}};
