@@ -10,7 +10,7 @@ from . import live
 from .live import publish, RECENT, _send_lock, _slock, PRES
 from .previews import pv_clear
 from .push import PUSHPOOL, notify, vapid, fcm_on
-from .alarms import ALARMS, _alock
+from .alarms import member_seen, forget_member
 from .media import KINDS, MEDIA_RE, kind_of
 
 
@@ -22,9 +22,10 @@ def index():
     try:
         m = master()
         uid = uid_of(s["email"])
-        with conn() as c:  # known members: who can be woken with an alarm
-            c.execute("INSERT OR REPLACE INTO members VALUES(?,?)", (uid, seal(m, s["name"].encode())))
-        me = {"uid": uid, "name": nick_map(m).get(uid) or s["name"], "vapid": vapid()[1], "fcm": fcm_on(), "gate": gate_on(), "sound": SOUND_URL,
+        member_seen(uid, s["email"], s["name"])
+        with conn() as c:
+            row = c.execute("SELECT mid FROM reads WHERE uid=?", (uid,)).fetchone()
+        me = {"uid": uid, "read": row[0] if row else 0, "name": nick_map(m).get(uid) or s["name"], "vapid": vapid()[1], "fcm": fcm_on(), "gate": gate_on(), "sound": SOUND_URL,
               "vis": (KINDS["image"] + " " + KINDS["video"]).split(),  # extensions that can go in a photo / video group
               "gif": {"giphy": {"key": GIPHY_KEY, "rating": GIPHY_RATING} if GIPHY_KEY else None,
                       "klipy": {"key": KLIPY_KEY, "rating": GIPHY_RATING} if KLIPY_KEY else None}}
@@ -281,6 +282,7 @@ def delete():
         refs = [r for (r,) in c.execute("SELECT ref FROM media WHERE msg_id=?", (mid,))]
         c.execute("DELETE FROM media WHERE msg_id=?", (mid,))
         c.execute("DELETE FROM hearts WHERE msg_id=?", (mid,))
+        pinned = c.execute("DELETE FROM pins WHERE msg_id=?", (mid,)).rowcount
         c.execute("DELETE FROM messages WHERE id=?", (mid,))  # the message and its key go together
     wipe_checkpoint()
     for ref in refs:
@@ -289,6 +291,8 @@ def delete():
         except Exception:
             pass
     publish({"t": "del", "id": mid})
+    if pinned:
+        publish({"t": "pins"})
     return "", 200
 
 
@@ -332,6 +336,8 @@ def wipe():
             refs = [r for (r,) in c.execute("SELECT ref FROM media")]
             c.execute("DELETE FROM media")
             c.execute("DELETE FROM hearts")
+            c.execute("DELETE FROM pins")
+            c.execute("DELETE FROM reads")
             c.execute("DELETE FROM messages")  # every message key goes with its row
         RECENT.clear()
         wipe_db()
@@ -356,11 +362,9 @@ def leave():
     except Exception as e:
         return fail(e)
     with conn() as c:
-        for t in ("members", "push", "nicks"):
+        for t in ("members", "push", "nicks", "reads"):
             c.execute(f"DELETE FROM {t} WHERE uid=?", (uid,))
-    with _alock:
-        for k in [k for k, a in ALARMS.items() if a["to"] == uid or a["frm"] == uid]:
-            ALARMS.pop(k)["state"] = "done"
+    forget_member(uid, s["email"].lower())
     with _slock:
         for k in [k for k, p in PRES.items() if p["uid"] == uid]:
             PRES.pop(k)
@@ -373,3 +377,52 @@ def leave():
     resp = Response("", 204)
     resp.delete_cookie("bc_rt")
     return resp
+
+
+# ---- read position (per member, for the "New messages" line on every device) and pinned messages ----
+@app.route("/read", methods=["POST"])
+def read():
+    s = auth()
+    if not s:
+        return "", 401
+    mid = (request.get_json(silent=True) or {}).get("id")
+    if not isinstance(mid, int) or isinstance(mid, bool) or mid < 0:
+        return "Bad request", 400
+    try:
+        uid = uid_of(s["email"])
+    except Exception as e:
+        return fail(e)
+    with conn() as c:  # only forward: an older page left open can't move it back
+        c.execute("INSERT INTO reads VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET mid=max(mid, excluded.mid)", (uid, mid))
+    return "", 204
+
+
+def pin_list(m):
+    nk = nick_map(m)
+    with conn() as c:
+        ids = [i for (i,) in c.execute("SELECT msg_id FROM pins ORDER BY ts DESC")]
+    return [q for q in (quote_of(m, i, nk) for i in ids) if not q.get("gone")]
+
+
+@app.route("/pins", methods=["GET", "POST"])
+def pins():  # GET: pinned messages, newest pin first. POST {id}: pin or unpin a message (anyone can)
+    s = auth()
+    if not s:
+        return "", 401
+    try:
+        m = master()
+        uid = uid_of(s["email"])
+    except Exception as e:
+        return fail(e)
+    if request.method == "POST":
+        mid = (request.get_json(silent=True) or {}).get("id")
+        if not isinstance(mid, int) or isinstance(mid, bool):
+            return "Bad request", 400
+        with conn() as c:
+            if not c.execute("SELECT 1 FROM messages WHERE id=?", (mid,)).fetchone():
+                return "Message not found", 404
+            if not c.execute("DELETE FROM pins WHERE msg_id=?", (mid,)).rowcount:
+                c.execute("INSERT INTO pins VALUES(?,?,?)", (mid, uid, int(time.time() * 1000)))
+        touch_activity()
+        publish({"t": "pins"})
+    return jsonify(pin_list(m))

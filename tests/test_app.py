@@ -9,7 +9,7 @@ TMP = tempfile.mkdtemp(prefix="bunnytale-test-")
 os.environ.update(DATA_DIR=TMP, HWID_SALT="test", SECRET_KEY="test", AUTOWIPE_HOURS="0",
                   BUNNY_API="http://127.0.0.1:9", FCM_SERVICE_ACCOUNT="")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from bunnytale import app as APP, auth as AU, store as ST  # noqa: E402
+from bunnytale import app as APP, auth as AU, store as ST, alarms as AL  # noqa: E402
 
 logging.getLogger("werkzeug").setLevel(logging.ERROR)  # no request log in the output
 ST._master = os.urandom(32)  # instead of the key file on Bunny
@@ -19,10 +19,10 @@ CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, (
     "google-chrome-stable", "google-chrome", "chromium", "chromium-browser"))), None)
 
 
-def new_sid():
+def new_sid(email=EMAIL):
     sid = secrets.token_hex(16)
     now = time.time()
-    AU.SESS[sid] = {"email": EMAIL, "name": "tester", "last": now, "chk": now, "stay": True}
+    AU.SESS[sid] = {"email": email, "name": email.split("@")[0], "last": now, "chk": now, "stay": True}
     return sid
 
 
@@ -87,6 +87,90 @@ class Pages(unittest.TestCase):
         self.assertIsNone(c.post("/send", json={"media": files, "grp": True}).get_json()["gr"])
 
 
+class Features(unittest.TestCase):
+    def test_sessions_survive_restart(self):
+        with APP.test_request_context():
+            sid = AU.new_session("stay@example.com", stay=True)
+            other = AU.new_session("brief@example.com")
+        AU.pool_set({"license": "L", "email": "stay@example.com", "password": "pw"}, "tok1", stay=True)
+        AU.pool_set({"license": "L", "email": "brief@example.com", "password": "pw"}, "tok2")
+        AU.SESS.clear(); AU.POOL.clear()  # what a restart loses
+        AU.load_sessions()
+        self.assertEqual(AU.SESS[sid]["email"], "stay@example.com")
+        self.assertIn(other, AU.SESS)
+        self.assertEqual(AU.POOL["stay@example.com"]["creds"]["password"], "pw")
+        self.assertIsNone(AU.POOL["brief@example.com"]["creds"], "a password without stay signed in must not be stored")
+        with APP.test_request_context():
+            AU.release(sid)
+        AU.SESS.clear(); AU.load_sessions()
+        self.assertNotIn(sid, AU.SESS)
+
+    def test_devices_and_members_survive_new_key(self):
+        c = client(new_sid())
+        c.get("/")  # registers the member
+        ep = "https://fcm.googleapis.com/fcm/send/" + secrets.token_hex(8)
+        self.assertEqual(c.post("/push/subscribe", json={"endpoint": ep, "keys": {"p256dh": "x", "auth": "y"}}).status_code, 204)
+        old = ST._master
+        try:
+            ST._master = os.urandom(32)  # what an auto-wipe does to the blanket key
+            ST.rekey()
+            uid = ST.uid_of(EMAIL)
+            self.assertIn(ep, [d[2].get("endpoint") for d in __import__("bunnytale.push").push.push_devices(uid)])
+            self.assertIn(uid, AL.members(ST._master))
+        finally:
+            ST._master = old
+            ST.rekey()
+            c.post("/push/unsubscribe", json={"endpoint": ep})  # later tests must not push to it
+
+    def test_read_position(self):
+        c = client(new_sid())
+        for i in (7, 3):
+            self.assertEqual(c.post("/read", json={"id": i}).status_code, 204)
+        me = json.loads(re.search(r"window\.ME=(\{.*?\});window\.IC", c.get("/").text).group(1))
+        self.assertEqual(me["read"], 7, "the read position only moves forward")
+
+    def test_pins(self):
+        c = client(new_sid())
+        mid = c.post("/send", json={"text": "pin me"}).get_json()["id"]
+        self.assertIn(mid, [p["id"] for p in c.post("/pins", json={"id": mid}).get_json()])
+        self.assertNotIn(mid, [p["id"] for p in c.post("/pins", json={"id": mid}).get_json()])
+        c.post("/pins", json={"id": mid})
+        c.post("/delete", json={"id": mid})
+        self.assertNotIn(mid, [p["id"] for p in c.get("/pins").get_json()], "a deleted message stays pinned")
+
+    def test_scheduled_alarms(self):
+        me, other = client(new_sid()), client(new_sid("partner@example.com"))
+        me.get("/"); other.get("/")
+        ts = me.get("/alarm/targets").get_json()
+        mine = next(t["u"] for t in ts if t.get("me"))
+        theirs = next(t["u"] for t in ts if not t.get("me"))
+        soon = int(time.time() * 1000) + 60_000
+        self.assertEqual(me.post("/alarm/sched", json={"at": soon - 120_000, "to": [mine]}).status_code, 400)
+        lst = me.post("/alarm/sched", json={"at": soon, "to": [mine, theirs]}).get_json()
+        self.assertEqual(len(lst), 1)
+        self.assertEqual([t["me"] for t in other.get("/alarm/sched").get_json()[0]["to"]], [False, True])
+        self.assertEqual(other.post("/alarm/sched/cancel", json={"id": lst[0]["id"]}).get_json(), [], "a target leaves it")
+        self.assertEqual(len(me.get("/alarm/sched").get_json()[0]["to"]), 1)
+        with ST.conn() as db:
+            db.execute("UPDATE sched SET at=?", (int(time.time()) - 1,))
+        AL.tick()
+        a = next(a for a in AL.ALARMS.values() if a["to"] == mine)
+        self.assertEqual(a["line"], "Your scheduled alarm")
+        self.assertEqual(me.get("/alarm/sched").get_json(), [])
+        AL.ALARMS.clear(); AL.load()  # a restart
+        self.assertEqual(AL.ALARMS[a["id"]]["state"], "ringing")
+        self.assertEqual(me.post("/alarm/respond", json={"id": a["id"], "action": "snooze", "mins": 5}).status_code, 204)
+        AL.ALARMS.clear(); AL.load()
+        self.assertEqual(AL.ALARMS[a["id"]]["state"], "snoozed")
+        AL.ALARMS[a["id"]]["wake"] = 0
+        AL.tick()
+        self.assertEqual(AL.ALARMS[a["id"]]["state"], "ringing", "a snooze must ring again after a restart")
+        me.post("/alarm/respond", json={"id": a["id"], "action": "dismiss"})
+        self.assertNotIn(a["id"], AL.ALARMS)
+        AL.ALARMS.clear(); AL.load()
+        self.assertNotIn(a["id"], AL.ALARMS)
+
+
 class Scripts(unittest.TestCase):
     """Syntax of everything the browser runs (node catches duplicate let/const, which esprima did not)."""
 
@@ -140,10 +224,17 @@ class Browser(unittest.TestCase):
 
     def test_chat_loads(self):
         sid = new_sid()
-        client(sid).post("/send", json={"text": "browser smoke test"})
+        first = client(sid).post("/send", json={"text": "browser smoke test"}).get_json()["id"]
         client(sid).post("/send", json={"media": pics(3), "grp": True})
         client(sid).post("/send", json={"media": pics(1)})
+        client(sid).post("/pins", json={"id": first})
+        client(sid).post("/read", json={"id": 10 ** 6})
+        client(new_sid("partner@example.com")).post("/send", json={"text": "unread one"})
+        with ST.conn() as db:  # read up to just before the partner's message
+            db.execute("UPDATE reads SET mid=(SELECT max(id) - 1 FROM messages) WHERE uid=?", (ST.uid_of(EMAIL),))
         dom = self.load("/", self.session_cookie(sid))
+        self.assertIn('class="newdiv"', dom, "no New messages line above the unread message")
+        self.assertIn("Pinned message", dom)
         self.assertIn("browser smoke test", dom, "the chat did not render its messages")
         self.assertIn('class="att grp"', dom, "a photo group was not rendered")
         self.assertIn("3 photos", dom)

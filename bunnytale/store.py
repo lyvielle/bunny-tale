@@ -7,7 +7,9 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .config import DATA_DIR, KEYFILE, H_FILENAME
-from .auth import api, upload_bytes, reason, BunnyError
+from cryptography.fernet import InvalidToken
+from flask import g, has_request_context
+from .auth import api, upload_bytes, reason, BunnyError, fernet
 
 
 # ---- crypto: blanket AES key (from .bunnyc on the Bunny server) + one random AES key per message ----
@@ -32,6 +34,8 @@ def master():
     with _mlock:
         if _master:
             return _master
+        if has_request_context():
+            g.svc = True  # e.g. the Android app answering an alarm (token, no session): the key is still needed
         if meta_get("pending"):  # an auto-wipe left Bunny-side clean-up to do (media files + old key file)
             try:
                 remote_cleanup(lambda n: api("GET", "/api/delete", headers={H_FILENAME: n}).status_code)
@@ -54,11 +58,42 @@ def master():
         key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"bunnychat/blanket/v1").derive(seed)
         check_db(key)
         _master = key
+        rekey()
         return key
 
 
 def uid_of(email):  # stable pseudonymous id of a sender, used for "own message" / delete permission
     return hmac.new(master(), email.lower().encode(), hashlib.sha256).hexdigest()[:16]
+
+
+# ---- the local key (remember.key / REMEMBER_KEY, as for "stay signed in"): for what must outlive a wipe ----
+def lseal(obj):
+    return fernet().encrypt(json.dumps(obj).encode())
+
+
+def lopen(blob):  # raises InvalidToken / ValueError
+    return json.loads(fernet().decrypt(bytes(blob)))
+
+
+def rekey():
+    """uids come from the blanket key, which an auto-wipe replaces. Devices and members are kept with the local key and
+    their email, so they get their new uid here instead of being lost (no push or alarm until everyone opened the chat)."""
+    with conn() as c:
+        for eid, blob in c.execute("SELECT eid, sub FROM push").fetchall():
+            try:
+                c.execute("UPDATE push SET uid=? WHERE eid=?", (uid_of(lopen(blob)["em"]), eid))
+            except (InvalidToken, ValueError, KeyError):
+                pass  # an old row sealed with the blanket key: push_devices drops it once it can't be read
+        rows = c.execute("SELECT uid, name FROM members").fetchall()
+        for uid, blob in rows:
+            try:
+                v = lopen(blob)
+            except (InvalidToken, ValueError):
+                continue
+            new = uid_of(v["em"])
+            if new != uid:
+                c.execute("DELETE FROM members WHERE uid=?", (uid,))
+                c.execute("INSERT OR REPLACE INTO members VALUES(?,?)", (new, blob))
 
 
 # ---- database ----
@@ -89,7 +124,13 @@ def init_db():
         CREATE TABLE IF NOT EXISTS nicks(uid TEXT PRIMARY KEY, nick BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS hearts(msg_id INTEGER NOT NULL, uid TEXT NOT NULL, PRIMARY KEY(msg_id, uid));
         CREATE TABLE IF NOT EXISTS push(eid TEXT PRIMARY KEY, uid TEXT NOT NULL, sub BLOB NOT NULL);
-        CREATE TABLE IF NOT EXISTS members(uid TEXT PRIMARY KEY, name BLOB NOT NULL);""")
+        CREATE TABLE IF NOT EXISTS members(uid TEXT PRIMARY KEY, name BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS sess(k TEXT PRIMARY KEY, v BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS pool(k TEXT PRIMARY KEY, v BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS alarms(id TEXT PRIMARY KEY, v BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS sched(id TEXT PRIMARY KEY, at INTEGER NOT NULL, v BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS reads(uid TEXT PRIMARY KEY, mid INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS pins(msg_id INTEGER PRIMARY KEY, uid TEXT NOT NULL, ts INTEGER NOT NULL);""")
     c.execute("INSERT OR IGNORE INTO meta VALUES('activity', ?)", (str(int(time.time())).encode(),))
     c.commit()
     c.close()

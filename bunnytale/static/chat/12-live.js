@@ -10,11 +10,13 @@ function connect(){
   if(ev.t==='ka')return;
   if(ev.t==='msg'){
    const near=stick;
-   if(add(ev.m)){if(near||ev.m.u===ME.uid)toBottom();else pill.hidden=false;if(ev.m.u!==ME.uid)playDing()}
+   if(add(ev.m)){if(near||ev.m.u===ME.uid)toBottom();else pill.hidden=false;if(ev.m.u!==ME.uid)playDing();readState()}
   }else if(ev.t==='del')remove(ev.id);
-  else if(ev.t==='edit')applyEdit(ev.id,ev.x,ev.e);
+  else if(ev.t==='edit'){applyEdit(ev.id,ev.x,ev.e);if(pins.some(p=>p.id===ev.id))loadPins()}
   else if(ev.t==='heart'){const r=rows.get(ev.id);if(r){r._h=ev.h;paintHearts(r)}}
-  else if(ev.t==='wipe'){clearAll();lockInput(ev.lock||5)}
+  else if(ev.t==='wipe'){clearAll();lockInput(ev.lock||5);pins=[];paintPins();paintUnread()}
+  else if(ev.t==='pins')loadPins();
+  else if(ev.t==='sched'){if(schedView)schedView()}
   else if(ev.t==='alarm')showAlarm(ev.a);
   else if(ev.t==='alarm_end'){if(alarmUi&&alarmUi.id===ev.id)alarmUi.close()}
   else if(ev.t==='nick'){document.querySelectorAll('.who,.qwho').forEach(w=>{if(w.dataset.u===ev.u)w.textContent=ev.s});if(ev.u===ME.uid)ME.name=ev.s}
@@ -66,7 +68,13 @@ if(ME.gate){
 (async()=>{
  const j=await fetchPage();if(!j)return;
  j.msgs.forEach(add);older.hidden=!j.more;empty.hidden=rows.size>0;
- toBottom();upd();connect();pushRefresh();
+ if(!ME.read){readId=0;setRead(lastId()||1)} // nothing recorded yet (new member, or before read positions existed): start here
+ for(let n=0;readId&&oldest&&readId<oldest&&n<20;n++){ // the first unread message is older than this page: load up to it
+  const k=await fetchPage(oldest,readId);if(!k||!k.msgs.length)break;k.msgs.forEach(add);older.hidden=!k.more;
+ }
+ const d=placeDivider();
+ if(d){d.scrollIntoView({block:'start'});stick=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<80;pill.hidden=stick}else toBottom();
+ readState();loadPins();upd();connect();pushRefresh();
  outLoad();outbox.forEach(showPending);if(outbox.length){toBottom();flush()}
  if(j.lock>0)lockInput(j.lock);
  takeShared();

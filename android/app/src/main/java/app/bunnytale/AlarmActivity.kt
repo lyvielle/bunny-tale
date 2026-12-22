@@ -56,7 +56,7 @@ class AlarmActivity : AppCompatActivity() {
             val pad = (24 * dp).toInt(); setPadding(pad, pad, pad, pad)
             addView(text("⏰", 72f, Color.parseColor("#f59e0b")))
             addView(text("Alarm", 32f, Color.WHITE, true))
-            addView(text("${Alarm.from} is trying to wake you", 18f, Color.parseColor("#a1a1aa")))
+            addView(text(Alarm.line, 18f, Color.parseColor("#a1a1aa")))
             addView(LinearLayout(context).apply { minimumHeight = (28 * dp).toInt() })
             addView(text("Snooze", 14f, Color.parseColor("#71717a")))
             addView(row(snooze("5 min", 5), snooze("10 min", 10)))

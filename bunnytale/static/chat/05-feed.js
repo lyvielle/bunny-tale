@@ -63,7 +63,8 @@ function addPreview(host,u){
  box._go=async()=>{const j=await pvFetch(u);if(!j||!j.ok)return;box.appendChild(card(j,u,pvCol()));if(stick)toBottom()};
  pvIO.observe(box);
 }
-const sysText=m=>{const x=m.x||{};return x.k==='sent'?m.s+' sent an alarm to '+(x.n||'someone'):x.k==='snooze'?m.s+' snoozed the alarm for '+((x.m||5)>=60?'1 hour':(x.m||5)+' minutes'):
+const sysText=m=>{const x=m.x||{};return x.k==='sent'?(x.sc?m.s+'\'s scheduled alarm is ringing for ':m.s+' sent an alarm to ')+(x.n||'someone'):
+ x.k==='sched'?m.s+' scheduled an alarm for '+(x.n||'someone')+': '+fmtAt(x.at):x.k==='snooze'?m.s+' snoozed the alarm for '+((x.m||5)>=60?'1 hour':(x.m||5)+' minutes'):
  x.k==='dismiss'?m.s+' dismissed the alarm':x.k==='timeout'?m.s+' did not react to the alarm (timed out)':x.k==='missed'?m.s+' could not be reached by the alarm':''};
 function build(m){
  if(m.x){const row=el('div','sysrow');row.dataset.id=m.id;row._m=m;row.appendChild(svg('alarm'));row.appendChild(el('span','',sysText(m)));row.appendChild(el('span','tm',fmt(m.ts)));return row}
@@ -80,6 +81,7 @@ function build(m){
  const acts=el('div','acts');
  row._hb=actBtn('heart','Heart',()=>heart(m.id));acts.appendChild(row._hb);
  acts.appendChild(actBtn('reply','Reply',()=>setReply(m)));
+ acts.appendChild(actBtn('pin','Pin / unpin',()=>togglePin(m.id)));
  if(own)acts.appendChild(actBtn('pencil','Edit',()=>startEdit(row._m)));
  if(own)acts.appendChild(actBtn('trash','Delete',()=>del(m.id)));
  b.appendChild(acts);
@@ -103,7 +105,7 @@ function remove(id){
  if(reply&&reply.id===id)setReply(null);
  empty.hidden=rows.size>0;
 }
-function clearAll(){cancelEdit();rows.clear();msgs.textContent='';oldest=0;older.hidden=true;empty.hidden=false;setReply(null)}
+function clearAll(){cancelEdit();rows.clear();msgs.textContent='';divEl=null;oldest=0;older.hidden=true;empty.hidden=false;setReply(null)}
 async function fetchPage(before,until){
  const r=await fetch('/messages'+(before?'?before='+before+(until?'&until='+until:''):''));
  if(r.status===401){relogin();return null}
@@ -124,6 +126,7 @@ async function sync(){
  const was=stick;let fresh=false;j.msgs.forEach(m=>{if(add(m))fresh=true});
  empty.hidden=rows.size>0;if(fresh&&was)toBottom();
  if(j.lock>0)lockInput(j.lock);
+ readState();loadPins();
 }
 async function del(id){
  if(!await confirmBox('Delete message?','It will be removed for everyone.','Delete'))return;
@@ -138,6 +141,30 @@ async function heart(id){
  if(!r.ok)return;
  const j=await r.json(),row=rows.get(j.id);if(row){row._h=j.h;paintHearts(row)}
  keep();
+}
+/* ---- read position (kept by the server, the same on every device): a "New messages" line above the first unread
+   message from someone else, their count in the tab title and on the app icon (where the browser can) ---- */
+let readId=ME.read||0,divEl=null,readT=0;const baseTitle=document.title;
+const lastId=()=>{let n=msgs.lastElementChild;while(n&&!n.dataset.id)n=n.previousElementSibling;return n?+n.dataset.id:0};
+const unreadRows=()=>[...rows].filter(([id,r])=>id>readId&&r._m&&r._m.u!==ME.uid).sort((a,b)=>a[0]-b[0]);
+function paintUnread(){
+ const n=unreadRows().length;if(!alarmUi)document.title=(n?'('+n+') ':'')+baseTitle;
+ try{if(navigator.setAppBadge)n?navigator.setAppBadge(n):navigator.clearAppBadge()}catch(_){}
+}
+function placeDivider(){
+ if(divEl)divEl.remove();divEl=null;
+ const f=unreadRows()[0];if(f){divEl=el('div','newdiv');divEl.appendChild(el('span','','New messages'));f[1].before(divEl)}
+ return divEl;
+}
+function setRead(id){
+ if(id<=readId)return;readId=id;clearTimeout(readT);
+ readT=setTimeout(()=>fetch('/read',{method:'POST',headers:JH,body:JSON.stringify({id:readId})}).catch(()=>{}),800);
+}
+function readState(){ // after new messages: read when the newest one is on screen, else the line moves above the unread ones
+ if(!away()&&stick)setRead(lastId());
+ const nx=divEl&&divEl.nextElementSibling;
+ if(unreadRows().length&&(!divEl||!divEl.isConnected||!nx||+nx.dataset.id<=readId))placeDivider();
+ paintUnread();
 }
 function clearSel(){document.querySelectorAll('.mrow.sel').forEach(r=>r.classList.remove('sel'))}
 /* ---- swipe a message left or right to reply to it (touch only) ---- */

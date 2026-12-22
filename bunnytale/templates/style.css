@@ -183,3 +183,11 @@ body.drag #drop{display:grid}
 .sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{transform:translateX(18px)}.sw input:disabled+i{opacity:.5}
 .mcard h3{margin:0 0 6px;font-size:18px}.mcard p{margin:0 0 20px;color:var(--mute)}.macts{display:flex;gap:8px;justify-content:flex-end}
 @media(max-width:640px){body{font-size:14px}.bub{max-width:90%}  .rt{gap:6px}}
+.pinbar{flex:none;display:flex;align-items:center;gap:10px;width:100%;max-width:880px;margin:0 auto;padding:6px 8px 6px 16px;cursor:pointer;min-width:0;border-top:1px solid var(--line)}
+.pinbar>svg{color:var(--acc);width:16px;height:16px}.pinbar .ptx{flex:1;min-width:0;display:grid;font-size:13px;line-height:1.35}
+.pinbar b{color:var(--acc);font-weight:600;font-size:12px}.pinbar span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pinbar:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}body.gifopen .pinbar{display:none}
+.newdiv{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--acc);font-size:12px;font-weight:600}
+.newdiv::before,.newdiv::after{content:'';flex:1;height:1px;background:#8b5cf655}
+.mpicks{display:grid;gap:12px;margin:14px 2px 20px}.gopt.mpick{margin:0;padding:0;border:0;font-size:15px;color:var(--text)}
+.slist .alab{color:var(--mute);font-size:13px;margin:22px 0 2px}.slist .srow{padding:10px 0}.slist .alab+.srow{border-top:0}

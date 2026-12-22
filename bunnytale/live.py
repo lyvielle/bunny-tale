@@ -1,12 +1,10 @@
 """Live updates (server-sent events), presence, idle auto-wipe."""
 import os, time, json, queue, threading
 from collections import OrderedDict
-import requests
 from flask import request, session, Response
-from .config import API, VERIFY, H_FILENAME, AUTOWIPE_HOURS, JANITOR_SECONDS, SSE_MAX_AGE
+from .config import H_FILENAME, AUTOWIPE_HOURS, JANITOR_SECONDS, SSE_MAX_AGE
 from .web import app
-from .auth import (auth, fail, AuthError, BunnyError, SESS, POOL, pool_token, release, bunny_login, token_of,
-                   fernet, _load)
+from .auth import auth, api, fail, AuthError, BunnyError, SESS, pool_token, release
 from . import store
 from .store import conn, meta_get, master, uid_of, wipe_db, touch_activity, remote_cleanup, _wipe_lock
 from .previews import pv_clear
@@ -85,8 +83,8 @@ def autowipe_check():
         with conn() as c:
             refs = [r for (r,) in c.execute("SELECT ref FROM media")]
             old = json.loads(meta_get("orphans") or "[]")
-            for t in ("media", "hearts", "messages", "nicks", "push", "members"):
-                c.execute(f"DELETE FROM {t}")
+            for t in ("media", "hearts", "messages", "nicks", "pins", "reads"):  # devices, members, sessions and
+                c.execute(f"DELETE FROM {t}")  # scheduled alarms stay: they are kept with the local key (store.rekey)
             c.execute("DELETE FROM meta WHERE k='check'")
             for k, v in (("orphans", json.dumps(old + refs)), ("pending", "1"), ("idle_done", last)):
                 c.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (k, v.encode()))
@@ -96,22 +94,8 @@ def autowipe_check():
 
 
 def janitor_remote():
-    if not meta_get("pending"):
-        return
-    tok = next((p["token"] for p in list(POOL.values())), None)
-    if not tok:  # nobody online: use a stay-signed-in credential to reach the Bunny server
-        for entry in list(_load().values()):
-            try:
-                creds = json.loads(fernet().decrypt(entry["c"].encode()))
-                r = bunny_login(creds)
-                if r.ok:
-                    tok = token_of(r)
-                    break
-            except Exception:
-                continue
-    if tok:
-        remote_cleanup(lambda n: requests.get(f"{API}/api/delete", headers={"Auth-Token": tok, H_FILENAME: n},
-                                              timeout=30, verify=VERIFY).status_code)
+    if meta_get("pending"):  # runs without a browser: api() borrows any signed-in or stay-signed-in account
+        remote_cleanup(lambda n: api("GET", "/api/delete", headers={H_FILENAME: n}).status_code)
 
 
 def janitor():

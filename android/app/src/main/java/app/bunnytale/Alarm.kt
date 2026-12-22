@@ -53,7 +53,7 @@ object Alarm {
     private const val CH = "alarms"
     const val NID = 2
     var id: String? = null; private set
-    var from = ""; private set
+    var line = ""; private set  // e.g. "<name> is trying to wake you", "Your scheduled alarm"
     private var tok = ""
     private var ring = ""
     private var player: MediaPlayer? = null
@@ -63,9 +63,9 @@ object Alarm {
     private val timeout = Runnable { appCtx?.let { answer(it, "timeout") } }
     private var appCtx: Context? = null
 
-    fun start(ctx: Context, id: String, tok: String, ring: String, from: String, secs: Int) = h.post {
+    fun start(ctx: Context, id: String, tok: String, ring: String, line: String, secs: Int) = h.post {
         if (this.id != null) release(ctx)
-        this.id = id; this.tok = tok; this.ring = ring; this.from = from; appCtx = ctx
+        this.id = id; this.tok = tok; this.ring = ring; this.line = line; appCtx = ctx
         respond("ring")
         try {
             ctx.startForegroundService(Intent(ctx, AlarmService::class.java))
@@ -137,7 +137,7 @@ object Alarm {
         return NotificationCompat.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Alarm")
-            .setContentText("$from is trying to wake you")
+            .setContentText(line)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

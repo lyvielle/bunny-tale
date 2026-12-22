@@ -3,7 +3,7 @@ import os, time, json, hashlib, secrets, threading
 from urllib.parse import quote
 import requests
 from cryptography.fernet import Fernet, InvalidToken
-from flask import request, session, redirect, flash, Response
+from flask import g, request, session, redirect, flash, Response, has_request_context
 from .config import API, H_LOGIN, HWID_SALT, VERIFY, DATA_DIR
 from .web import app, page
 from . import store
@@ -55,7 +55,7 @@ def reason(r):
 # One Bunny session per ACCOUNT, shared by every browser/device of that account. Several devices logging in as
 # the same account would otherwise invalidate each other's token and log each other out.
 SESS = {}  # browser session id -> {email, name, last, chk, stay}
-POOL = {}  # account email -> {token, ext, creds, lock}
+POOL = {}  # account email -> {token, ext, creds, stay, lock}
 IDLE = 24 * 3600  # browser sessions without "stay signed in" end after 24h unused
 _login_lock = threading.Lock()
 
@@ -75,13 +75,59 @@ def token_of(r):
     return t
 
 
-def pool_set(creds, token):
+def pool_set(creds, token, stay=False):
     key = creds["email"].lower()
     p = POOL.get(key)
     if p:
-        p.update(token=token, ext=time.time(), creds=creds)
+        p.update(token=token, ext=time.time(), creds=creds, stay=p.get("stay") or stay)
     else:
-        POOL[key] = {"token": token, "ext": time.time(), "creds": creds, "lock": threading.Lock()}
+        POOL[key] = {"token": token, "ext": time.time(), "creds": creds, "stay": stay, "lock": threading.Lock()}
+    save_pool(key)
+
+
+# ---- sessions are kept in the database too (local key): a restart or redeploy signs nobody out ----
+def save_sess(sid):
+    s = SESS.get(sid)
+    with store.conn() as c:
+        if s:
+            c.execute("INSERT OR REPLACE INTO sess VALUES(?,?)", (_h(sid), store.lseal({**s, "sid": sid})))
+        else:
+            c.execute("DELETE FROM sess WHERE k=?", (_h(sid),))
+
+
+def save_pool(key):
+    p = POOL.get(key)
+    with store.conn() as c:
+        if p:  # the password only for "stay signed in" accounts, which keep it on the server anyway (remember.json)
+            v = {"email": key, "token": p["token"], "ext": p["ext"], "stay": bool(p.get("stay")),
+                 "creds": p["creds"] if p.get("stay") else None}
+            c.execute("INSERT OR REPLACE INTO pool VALUES(?,?)", (_h(key), store.lseal(v)))
+        else:
+            c.execute("DELETE FROM pool WHERE k=?", (_h(key),))
+
+
+def load_sessions():
+    now, n = time.time(), 0
+    with store.conn() as c:
+        for k, blob in c.execute("SELECT k, v FROM pool").fetchall():
+            try:
+                v = store.lopen(blob)
+                POOL[v["email"]] = {"token": v["token"], "ext": v["ext"], "creds": v["creds"], "stay": v["stay"], "lock": threading.Lock()}
+            except (InvalidToken, ValueError, KeyError):
+                c.execute("DELETE FROM pool WHERE k=?", (k,))
+        for k, blob in c.execute("SELECT k, v FROM sess").fetchall():
+            try:
+                v = store.lopen(blob)
+                sid = v.pop("sid")
+                if v["stay"] or now - v["last"] < IDLE:
+                    SESS[sid] = v
+                    n += 1
+                    continue
+            except (InvalidToken, ValueError, KeyError):
+                pass
+            c.execute("DELETE FROM sess WHERE k=?", (k,))
+    if n:
+        print(f"[auth] {n} session(s) restored", flush=True)
 
 
 def pool_token(email, bad=None, verify=False):
@@ -92,6 +138,10 @@ def pool_token(email, bad=None, verify=False):
     if not p:
         raise AuthError
     with p["lock"]:
+        if not p["creds"] and (bad or time.time() - p["ext"] > 50 * 60):  # restored without a password: no re-login
+            POOL.pop(key, None)
+            save_pool(key)
+            raise AuthError
         if bad and p["token"] != bad:
             return p["token"]  # another request already refreshed it
         if not bad and not verify and time.time() - p["ext"] < 20 * 60:
@@ -103,18 +153,25 @@ def pool_token(email, bad=None, verify=False):
                 raise BunnyError("The Bunny server is not reachable")
             if e.ok:
                 p["ext"] = time.time()
+                save_pool(key)
                 return p["token"]
+            if not p["creds"]:
+                POOL.pop(key, None)
+                save_pool(key)
+                raise AuthError
         try:
             r = bunny_login(p["creds"])
         except requests.RequestException:
             raise BunnyError("The Bunny server is not reachable")
         if r.ok:
             p["token"], p["ext"] = token_of(r), time.time()
+            save_pool(key)
             return p["token"]
         if r.status_code >= 500:
             raise BunnyError(reason(r))
         print(f"[auth] automatic re-login for {who(key)} refused ({r.status_code}: {reason(r)}): signed out", flush=True)
         POOL.pop(key, None)
+        save_pool(key)
         raise AuthError
 
 
@@ -124,13 +181,17 @@ def new_session(email, stay=False):
     SESS[sid] = {"email": email.lower(), "name": email.split("@")[0][:32], "last": now, "chk": now, "stay": stay}
     session["sid"] = sid
     session.permanent = True  # a phone that kills the browser/app must not lose the login with it
+    save_sess(sid)
     return sid
 
 
 def release(sid):
     s = SESS.pop(sid, None)
+    if s:
+        save_sess(sid)
     if s and not any(x["email"] == s["email"] for x in SESS.values()):
         POOL.pop(s["email"], None)  # last browser of this account left: forget its Bunny session
+        save_pool(s["email"])
 
 
 def drop():
@@ -251,7 +312,7 @@ def auto_login(bad_sid=None):
                 if not r.ok:
                     print(f"[auth] stay-signed-in login for {who(creds['email'])} refused ({r.status_code}: {reason(r)})", flush=True)
                     return None
-                pool_set(creds, token_of(r))
+                pool_set(creds, token_of(r), stay=True)
         except Exception:
             return None
         AUTO[h] = new_session(creds["email"], stay=True)
@@ -281,24 +342,51 @@ def auth():
             pass
     if s:
         s["last"] = now
+        if now - s.get("sv", 0) > 3600:  # "last" matters by the day (IDLE): saved now and then, not on every request
+            s["sv"] = now
+            save_sess(session.get("sid"))
     return s
 
 
+def acting_email():
+    """Whose Bunny session a call uses: the signed-in user's; for background work (scheduled alarms, clean-up) any account's."""
+    if has_request_context():
+        s = auth()
+        if s:
+            return s["email"]
+        if not g.get("svc"):  # only store.master() lets a request without a session (the app answering an alarm) through
+            raise AuthError
+    for key in list(POOL):
+        try:
+            pool_token(key)
+            return key
+        except (AuthError, BunnyError):
+            continue
+    for entry in list(_load().values()):  # nobody signed in: a stay-signed-in credential reaches the Bunny server
+        try:
+            creds = json.loads(fernet().decrypt(entry["c"].encode()))
+            r = bunny_login(creds)
+            if r.ok:
+                pool_set(creds, token_of(r), stay=True)
+                return creds["email"].lower()
+        except Exception:
+            continue
+    raise AuthError
+
+
 def api(method, path, **kw):
-    s = auth()
-    if not s:
-        raise AuthError
+    email = acting_email()
     headers = kw.pop("headers", {})
     timeout = kw.pop("timeout", 30)
     replay = not hasattr(kw.get("data"), "__next__")  # a streamed body can't be sent twice
-    tok = pool_token(s["email"], verify=not replay)  # check right before a big upload starts
+    tok = pool_token(email, verify=not replay)  # check right before a big upload starts
     for attempt in (0, 1):
         r = requests.request(method, f"{API}{path}", headers={"Auth-Token": tok, **headers},
                              timeout=timeout, verify=VERIFY, **kw)
         if r.status_code not in (401, 403):
             return r
         r.close()
-        tok = pool_token(s["email"], bad=tok)
+        tok = pool_token(email, bad=tok)
         if not replay or attempt:
             break
     raise BunnyError("Bunny rejected the request, please try again")
@@ -349,7 +437,7 @@ def login():
         try:
             r = bunny_login(creds)
             if r.ok:
-                pool_set(creds, token_of(r))
+                pool_set(creds, token_of(r), stay=bool(f.get("stay")))
                 new_session(creds["email"], stay=bool(f.get("stay")))
                 try:
                     store.master()  # load / create the chat key before letting the user in

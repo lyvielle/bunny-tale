@@ -13,7 +13,8 @@ from .config import DATA_DIR, VAPID_SUBJECT, FCM_SA
 from .web import app
 from .auth import auth, fail
 from . import store
-from .store import conn, seal, unseal, master, uid_of
+from cryptography.fernet import InvalidToken
+from .store import conn, unseal, lseal, lopen, master, uid_of
 from .live import watching
 
 
@@ -150,14 +151,18 @@ def fcm_send(token, data, ttl=3600):
 def push_devices(uid=None):
     """Registered devices as (eid, uid, sub); sub is {"fcm": token, "msgs": bool} or a Web Push subscription."""
     m = store._master
-    if not m:
-        return []
     with conn() as c:
         rows = c.execute("SELECT eid, uid, sub FROM push" + (" WHERE uid=?" if uid else ""), (uid,) if uid else ()).fetchall()
     out = []
     for eid, u, blob in rows:
         try:
-            out.append((eid, u, json.loads(unseal(m, bytes(blob)))))
+            out.append((eid, u, lopen(blob)))  # local key: survives an auto-wipe
+            continue
+        except (InvalidToken, ValueError):
+            pass
+        try:  # registered before 2026-12-22: sealed with the blanket key, replaced when the device registers again
+            if m:
+                out.append((eid, u, json.loads(unseal(m, bytes(blob)))))
         except (InvalidTag, ValueError):
             print(f"[push] device {eid[:8]} cannot be read (key changed?), removed", flush=True)
             with conn() as c:
@@ -227,14 +232,13 @@ def push_subscribe():
     if not push_ok_endpoint(ep) or not keys.get("p256dh") or not keys.get("auth"):
         return "Unsupported push service", 400
     try:
-        m = master()
         uid = uid_of(s["email"])
     except Exception as e:
         return fail(e)
     sub = {"endpoint": ep, "keys": {"p256dh": str(keys["p256dh"]), "auth": str(keys["auth"])}}
     with conn() as c:
         c.execute("INSERT OR REPLACE INTO push VALUES(?,?,?)",
-                  (hashlib.sha256(ep.encode()).hexdigest(), uid, seal(m, json.dumps(sub).encode())))
+                  (hashlib.sha256(ep.encode()).hexdigest(), uid, lseal({**sub, "em": s["email"]})))
     return "", 204
 
 
@@ -250,7 +254,6 @@ def push_fcm():  # Android app: register / remove an FCM token. msgs=false: alar
     if not 20 < len(tok) < 400:
         return "Invalid token", 400
     try:
-        m = master()
         uid = uid_of(s["email"])
     except Exception as e:
         return fail(e)
@@ -261,7 +264,7 @@ def push_fcm():  # Android app: register / remove an FCM token. msgs=false: alar
             print(f"[fcm] app {eid[:8]} unregistered", flush=True)
         else:
             msgs = j.get("msgs") is not False
-            c.execute("INSERT OR REPLACE INTO push VALUES(?,?,?)", (eid, uid, seal(m, json.dumps({"fcm": tok, "msgs": msgs}).encode())))
+            c.execute("INSERT OR REPLACE INTO push VALUES(?,?,?)", (eid, uid, lseal({"fcm": tok, "msgs": msgs, "em": s["email"]})))
             print(f"[fcm] app {eid[:8]} registered ({'messages + alarms' if msgs else 'alarms only'})", flush=True)
     return "", 204
 
