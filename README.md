@@ -17,7 +17,7 @@ It is the sibling of *Bunny Interactive* (the file-manager web client) and share
 - Offline-tolerant sending: on a poor connection messages are queued, shown as pending, and sent when the connection returns
 - Replies (also by swiping), hearts, delete own messages, nicknames, link previews and tap-to-load embeds
 - Pinned messages: pin / unpin from a message's actions; a bar under the header shows them, a tap jumps to one and shows the next (anyone can pin and unpin)
-- Read position per member, the same on every device: a "New messages" line above the first unread message, the unread count in the tab title and on the app icon (where the browser supports badges)
+- Read position per member, the same on every device: a "New messages" line above the first unread message, the unread count in the tab title and on the app icon (where the browser supports badges); a round "Go to bottom" button once you have scrolled up more than a screen and a half
 - Message sound while the app is open (per-device switch and volume in Settings)
 - Opt-in web push notifications (own VAPID / RFC 8291 implementation, no third-party SDK)
 - Leave chat (Settings): sign out on all devices and leave the member list (alarm targets); messages stay

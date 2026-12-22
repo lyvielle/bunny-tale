@@ -17,5 +17,7 @@ const relogin=()=>{location.href='/login?next=/'};
 const toBottom=()=>{scroller.scrollTop=scroller.scrollHeight;stick=true;pill.hidden=true};
 const human=n=>{const u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+' '+u[i]};
 const fmt=ts=>{const d=new Date(ts),t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString([],{day:'numeric',month:'short'})+' '+t};
-scroller.addEventListener('scroll',()=>{const was=stick;stick=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<80;if(stick)pill.hidden=true;if(stick&&!was&&opened)readState()});
+const tobot=$('#tobot');tobot.onclick=()=>{toBottom();tobot.hidden=true};
+scroller.addEventListener('scroll',()=>{const was=stick,far=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight;stick=far<80;tobot.hidden=far<scroller.clientHeight*1.5; // only once a screen and a half up
+ if(stick)pill.hidden=true;if(stick&&!was&&opened)readState()});
 pill.onclick=toBottom;
