@@ -64,8 +64,8 @@ function lightbox(url,name,list,at){
    drag+=end?dx*.35:dx;vx=dx/Math.max(1,e.timeStamp-lt);lt=e.timeStamp;apply();return}
   tx+=dx;ty+=dy;clamp();apply()});
  const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(P.size)return;
-  if(drag){const dir=drag<-W()*.2||vx<-.5?1:drag>W()*.2||vx>.5?-1:0;settle(cur+dir<0||cur+dir>last?0:dir);return}
-  if(moved<5&&t0===o)close()}; // a tap beside the photo closes, a tap on it does not (double-click zooms)
+  if(moved<12&&!multi&&t0===o)return close(); // a tap beside the photo closes (a finger wobbles a few px, which also nudged a group), a tap on it does not
+  if(drag){const dir=drag<-W()*.2||vx<-.5?1:drag>W()*.2||vx>.5?-1:0;settle(cur+dir<0||cur+dir>last?0:dir);return}};
  o.addEventListener('pointerup',up);o.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size&&drag)settle(0)});
  x.onclick=close;addEventListener('keydown',k);addEventListener('resize',onr);
 }

@@ -80,7 +80,7 @@ function build(m){
  if(m.q)b.appendChild(quoteEl(m.q));
  if(m.g&&gifOk(m.g))b.appendChild(gifEl(m.g));
  const pics=m.gr?(m.a||[]).filter(a=>a.k==='image'||a.k==='video'):[];
- if(pics.length>1){b.appendChild(group(pics));if(!m.t&&!m.q&&!m.g&&m.a.length===pics.length)b.classList.add('bare')} // only photos: no bubble behind the cards
+ if(pics.length>1)b.appendChild(group(pics));
  (m.a||[]).forEach(a=>{if(!pics.includes(a)||pics.length<2)b.appendChild(media(a))});
  if(m.t){const t=el('div','txt');linkify(t,m.t);b.appendChild(t);if(pvOn())urlsOf(m.t).forEach(u=>addPreview(b,u))}
  b.appendChild(el('div','meta',(m.e?'edited · ':'')+fmt(m.ts)));
