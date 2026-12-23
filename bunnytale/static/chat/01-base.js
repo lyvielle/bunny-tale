@@ -4,7 +4,7 @@ const ME=window.ME,IC=window.IC,JH={'Content-Type':'application/json'};
 const amenu=$('#amenu'),gifp=$('#gifp'),gifq=$('#gifq'),gifg=$('#gifg'),gifin=$('#gifin'),gifmsg=$('#gifmsg'),GS=ME.gif||{},GPS=['giphy','klipy'].filter(p=>GS[p]),GP=GPS.length>0;
 const rows=new Map();
 let editing=null,draft='',outbox=[],flushing=false,flushTimer=0,flushWait=3000,lp={t:0,x:0,y:0,on:false};const pendRows=new Map();
-let grp=false,oldest=0,stick=true,busy=false,opened=false,pend=[],reconnecting=false,reply=null,locked=false,lockTimer=null,es=null,lastEv=Date.now(),kbd=false,wasOpen=false;
+let grp=true,oldest=0,stick=true,busy=false,opened=false,pend=[],reconnecting=false,reply=null,locked=false,lockTimer=null,es=null,lastEv=Date.now(),kbd=false,wasOpen=false;
 const vv=()=>window.visualViewport?visualViewport.height:innerHeight;
 let vvMax=vv(),vvW=innerWidth;
 const coarse=()=>matchMedia('(pointer:coarse)').matches;

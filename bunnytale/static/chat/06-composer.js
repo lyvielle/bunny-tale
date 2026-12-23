@@ -74,7 +74,7 @@ function send(){
  enqueue({text,reply:reply?reply.id:null,q:reply?{s:reply.s,t:reply.t}:null,gif:null,
   media:ready.map(p=>({ref:p.ref,name:p.name,size:p.size})),grp:grp&&ready.filter(p=>p.vis).length>1});
  ta.value='';resize();setReply(null);
- pend.forEach(p=>p.chip.remove());pend=[];grp=false;upd();
+ pend.forEach(p=>p.chip.remove());pend=[];grp=true;upd();
  if(!locked&&had)ta.focus({preventScroll:true});
 }
 sendb.onclick=send;
