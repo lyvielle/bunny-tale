@@ -3,7 +3,7 @@ const srch=$('#srch'),sq=$('#sq'),sres=$('#sres');let sTimer=0,sSeq=0,sBefore=0;
 function srOpen(open){
  if(open)setGif(false);
  srch.hidden=!open;
- if(open)sq.focus();else{sq.value='';sres.replaceChildren();sSeq++}
+ if(open)sq.focus();else{sq.blur();sq.value='';sres.replaceChildren();sSeq++}
 }
 function hl(node,text,q){
  const i=text.toLowerCase().indexOf(q);
@@ -37,6 +37,13 @@ sq.addEventListener('input',()=>{clearTimeout(sTimer);sTimer=setTimeout(()=>srRu
 sq.addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(sTimer);srRun(false)}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!srch.hidden)srOpen(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&editing)cancelEdit()});
+/* Ctrl+F opens the chat's own search (the browser's only finds loaded messages); typing with nothing focused goes to the message field */
+addEventListener('keydown',e=>{
+ const over=document.querySelector('.modal,.lb'),altGr=e.getModifierState('AltGraph'),mod=(e.ctrlKey||e.metaKey||e.altKey)&&!altGr;
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(!over){srOpen(true);sq.select()}return}
+ if(mod||over||e.isComposing||e.defaultPrevented||(typing(e.target)&&e.target!==gcb)||!gifp.hidden||e.key===' '||(e.key.length!==1&&e.key!=='Dead'))return; // space keeps pressing buttons / scrolling
+ (srch.hidden?ta:sq).focus({preventScroll:true}); // focused before the key's default action, so this first character lands in the field
+});
 
 async function jumpTo(id){ // scroll to a message; older ones that are not loaded yet are fetched first
  let r=rows.get(id),smooth=!!r;
