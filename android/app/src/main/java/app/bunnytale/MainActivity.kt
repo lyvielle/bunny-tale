@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +67,10 @@ class MainActivity : AppCompatActivity() {
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var pendingDl: (() -> Unit)? = null  // Android 8/9: a download waiting for the storage permission
     private var kbContent: InputContentInfoCompat? = null  // keyboard image: its read permission lasts until released
+    // the message sound at the phone's notification volume (a web page can only play at the media volume)
+    private val sounds = SoundPool.Builder().setAudioAttributes(AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    @Volatile private var dingId = 0
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> deliverFiles(r.resultCode, r.data) }
     // "Attach media": the system photo / video picker only (falls back to the document picker on old phones)
     private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { deliverUris(it) }
@@ -83,6 +89,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContentView(web)
+        dingId = try { assets.openFd("notification.wav").use { sounds.load(it, 1) } } catch (_: Exception) { 0 }  // sounds/ is optional
         with(web.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -289,6 +296,12 @@ class MainActivity : AppCompatActivity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun ding(volume: Double): Boolean {  // false: not loaded, the page plays it itself
+            val v = volume.toFloat().coerceIn(0f, 1f)
+            return dingId != 0 && (v == 0f || sounds.play(dingId, v, v, 1, 0, 1f) != 0)
+        }
+
+        @JavascriptInterface
         fun requestToken() {  // answers by calling window.__fcm(token) in the page
             FirebaseMessaging.getInstance().token.addOnSuccessListener { t ->
                 getSharedPreferences("app", MODE_PRIVATE).edit().putString("fcmTok", t).apply()
@@ -328,6 +341,8 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().flush()
         super.onPause()
     }
+
+    override fun onDestroy() { sounds.release(); super.onDestroy() }
 
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(req, perms, results)

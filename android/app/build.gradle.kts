@@ -35,6 +35,7 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    sourceSets["main"].assets.srcDir("../../sounds")  // the server's message sound, played by the app at the notification volume
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -24,6 +24,7 @@ function settings(){
   rg.type='range';rg.min=0;rg.max=100;rg.step=5;rg.value=sndVol();rg.setAttribute('aria-label','Message sound volume');
   const show=()=>{pct.textContent=rg.value+' %'};show();vr.hidden=!sndOn();
   top.appendChild(el('b','','Volume'));top.appendChild(pct);vr.appendChild(top);vr.appendChild(rg);
+  if(window.BunnyApp&&BunnyApp.ding)vr.appendChild(el('span','ds','Relative to your phone\'s notification volume.'));
   rg.oninput=show;rg.onchange=()=>{try{localStorage.setItem('bc_vol',rg.value)}catch(_){}playDing(true)}; // a preview on release
   c.appendChild(switchRow('Message sound','Play a sound when a message from someone else arrives while the app is open.',sndOn(),async on=>{try{localStorage.setItem('bc_snd',on?'1':'0')}catch(_){}vr.hidden=!on;if(on)playDing(true);return on}));
   c.appendChild(vr);
