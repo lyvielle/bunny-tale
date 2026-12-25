@@ -17,7 +17,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.os.PowerManager
 import android.provider.Settings
+import org.json.JSONArray
+import org.json.JSONObject
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -217,8 +220,56 @@ class MainActivity : AppCompatActivity() {
     /** Android 14+: full-screen alarms need a special permission, granted in the system settings. Asked at every start until granted. */
     private fun fullScreenOk() = Build.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
-    private fun openFullScreenSettings() {
-        try { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+    private fun oemHint(): String? = when (Build.MANUFACTURER.lowercase()) {
+        "xiaomi", "redmi", "poco" -> "Xiaomi / Redmi / POCO: turn on Autostart, set Battery saver to \"No restrictions\", and under Other permissions allow \"Display pop-up windows while running in the background\" and \"Show on lock screen\"."
+        "oppo", "realme", "oneplus" -> "Oppo / Realme / OnePlus: allow Auto-launch and Background activity, and set Battery usage to Unrestricted (\"Allow background activity\")."
+        "vivo", "iqoo" -> "Vivo / iQOO: allow Autostart and \"High background power consumption\", and allow \"Display pop-ups while in the background\"."
+        "huawei", "honor" -> "Huawei / Honor: under App launch choose \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background."
+        "samsung" -> "Samsung: make sure Bunny Tale is not in \"Sleeping apps\" or \"Deep sleeping apps\" (Battery → Background usage limits), and set its battery usage to Unrestricted."
+        "motorola", "asus", "sony", "tecno", "infinix", "itel", "meizu", "lenovo" -> "${Build.MANUFACTURER}: if alarms arrive late, remove Bunny Tale from any battery saver / app freezer list and allow background activity and auto-start."
+        else -> null  // Pixel, Nothing and other near-stock phones need nothing beyond the checks above
+    }
+
+    /** What could keep an alarm from ringing / waking the screen on this phone, as JSON for the Settings page. */
+    private fun alarmChecks(): String {
+        val a = JSONArray()
+        fun add(id: String, title: String, desc: String, btn: String = "Open settings") =
+            a.put(JSONObject().put("id", id).put("title", title).put("desc", desc).put("btn", btn))
+        val nm = getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled())
+            add("notifications", "Notifications are off", "Android blocks every Bunny Tale notification, alarms included.")
+        else if (nm.getNotificationChannel("alarms")?.importance == NotificationManager.IMPORTANCE_NONE)
+            add("notifications", "Alarm notifications are off", "The \"Alarms\" notification category is switched off.")
+        if (!fullScreenOk())
+            add("fullscreen", "Alarms can't wake your screen", "Full-screen notifications are not allowed for Bunny Tale. On a locked phone an alarm only shows a small notification.")
+        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+            add("battery", "Battery optimisation is on", "While the phone sleeps, Android may delay or hold back alarms. Allow Bunny Tale to ignore it.", "Allow")
+        oemHint()?.let { add("oem", "Phone-specific settings", it, "Open app settings") }
+        return a.toString()
+    }
+
+    private fun openSetting(id: String) {
+        fun go(i: Intent): Boolean = try { startActivity(i); true } catch (_: Exception) { false }
+        val pkg = Uri.parse("package:$packageName")
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        when (id) {
+            "notifications" -> go(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) || go(details)
+            "fullscreen" -> if (Build.VERSION.SDK_INT >= 34) go(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)) || go(details)
+            "battery" -> go(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) ||
+                go(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) || go(details)
+            else -> {  // maker-specific pages where known, else the app's own settings page
+                val m = Build.MANUFACTURER.lowercase()
+                val tries = when (m) {
+                    "xiaomi", "redmi", "poco" -> listOf(Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", packageName))
+                    "oppo", "realme", "oneplus" -> listOf(Intent().setClassName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"))
+                    "vivo", "iqoo" -> listOf(Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"))
+                    "huawei", "honor" -> listOf(Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"))
+                    else -> emptyList()
+                }
+                if (tries.none { go(it) }) go(details)
+            }
+        }
     }
 
     private fun askFullScreen() {
@@ -228,7 +279,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Full-screen alarms")
             .setMessage("To wake you with a full-screen alarm when someone sends one, Bunny Tale needs the \"full-screen notifications\" permission.")
             .setPositiveButton("Open settings") { _, _ ->
-                openFullScreenSettings()
+                openSetting("fullscreen")
             }
             .setNegativeButton("Not now", null)
             .show()
@@ -319,10 +370,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun fullScreenOk(): Boolean = this@MainActivity.fullScreenOk()
+        fun alarmChecks(): String = this@MainActivity.alarmChecks()
 
         @JavascriptInterface
-        fun openFullScreenSettings() = runOnUiThread { this@MainActivity.openFullScreenSettings() }
+        fun openSetting(id: String) = runOnUiThread { this@MainActivity.openSetting(id) }
 
         @JavascriptInterface
         fun takeShared(): String = ShareInbox.forPage()
