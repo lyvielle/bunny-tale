@@ -330,6 +330,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         AppState.foreground = true
         getSystemService(NotificationManager::class.java).cancel(1)  // the chat is on screen: its message notification is read (alarms use another id)
+        if (Alarm.id != null) startActivity(Intent(this, AlarmActivity::class.java))  // opening the app while an alarm rings shows its buttons
         web.onResume()
         web.evaluateJavascript("window.__appVis&&window.__appVis(true)", null)
     }

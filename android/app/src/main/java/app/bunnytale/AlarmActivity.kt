@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -49,7 +50,7 @@ class AlarmActivity : AppCompatActivity() {
         }
         val gray = Color.parseColor("#27272a")
         fun snooze(label: String, mins: Int) = button(label, gray, 56) { Alarm.answer(applicationContext, "snooze", mins) }
-        setContentView(LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#09090b"))
@@ -63,7 +64,9 @@ class AlarmActivity : AppCompatActivity() {
             addView(row(snooze("30 min", 30), snooze("1 h", 60)))
             addView(row(button("Dismiss", Color.parseColor("#8b5cf6"), 64) { Alarm.answer(applicationContext, "dismiss") })
                 .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = (26 * dp).toInt() })
-        })
+        }
+        // scrollable, so the buttons stay reachable on small screens or with a large font / display size
+        setContentView(ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.parseColor("#09090b")); addView(root) })
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {}  // snooze or dismiss, not back
         })

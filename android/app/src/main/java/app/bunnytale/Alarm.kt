@@ -21,6 +21,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import org.json.JSONObject
@@ -134,6 +135,12 @@ object Alarm {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun act(a: String, code: Int) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, AlarmActions::class.java).setAction(a),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // custom layout: Snooze / Dismiss are visible in the collapsed notification too (OEM skins hide normal actions until expanded)
+        val rv = RemoteViews(ctx.packageName, R.layout.alarm_notification).apply {
+            setTextViewText(R.id.alarm_line, line)
+            setOnClickPendingIntent(R.id.alarm_snooze, act("snooze", 11))
+            setOnClickPendingIntent(R.id.alarm_dismiss, act("dismiss", 12))
+        }
         return NotificationCompat.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Alarm")
@@ -144,8 +151,9 @@ object Alarm {
             .setOngoing(true)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-            .addAction(0, "Snooze 5 min", act("snooze", 11))
-            .addAction(0, "Dismiss", act("dismiss", 12))
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(rv)
+            .setCustomBigContentView(rv)
             .build()
     }
 }
