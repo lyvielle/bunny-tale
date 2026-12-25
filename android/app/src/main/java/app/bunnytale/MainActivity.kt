@@ -218,7 +218,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Android 14+: full-screen alarms need a special permission, granted in the system settings. Asked at every start until granted. */
-    private fun fullScreenOk() = Build.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    private fun fullScreenOk() = Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
     private fun oemHint(): String? = when (Build.MANUFACTURER.lowercase()) {
         "xiaomi", "redmi", "poco" -> "Xiaomi / Redmi / POCO: turn on Autostart, set Battery saver to \"No restrictions\", and under Other permissions allow \"Display pop-up windows while running in the background\" and \"Show on lock screen\"."
