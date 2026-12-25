@@ -19,6 +19,12 @@ function settings(){
  nr.appendChild(el('span','ds','Leave empty to use your default name.'));c.appendChild(nr);
  if(canPush)c.appendChild(switchRow('Notifications','Get notified about new messages while you are not looking at the chat.',pushOn,on=>pushSet(on)));
  else{const r=el('div','srow');const t=el('div','tx');t.appendChild(el('b','','Notifications'));t.appendChild(el('span','ds','Not available here. On iPhone, add the app to your home screen first.'));r.appendChild(t);c.appendChild(r)}
+ if(window.BunnyApp&&BunnyApp.fullScreenOk&&!BunnyApp.fullScreenOk()){ // Android 14+: without this permission an alarm can't wake the screen
+  const r=el('div','srow col'),b=el('button','btn','Open settings');
+  r.appendChild(el('b','','⚠ Alarms can\'t wake your screen'));
+  r.appendChild(el('span','ds','Full-screen notifications are not allowed for Bunny Tale. When your phone is locked, an alarm only shows a small notification.'));
+  b.type='button';b.onclick=()=>BunnyApp.openFullScreenSettings();r.appendChild(b);c.appendChild(r);
+ }
  if(ding){
   const vr=el('div','srow col vol'),top=el('div','vtop'),pct=el('span','ds'),rg=el('input');
   rg.type='range';rg.min=0;rg.max=100;rg.step=5;rg.value=sndVol();rg.setAttribute('aria-label','Message sound volume');

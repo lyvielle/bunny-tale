@@ -214,17 +214,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Android 14+: full-screen alarms need a special permission, granted in the system settings. Asked once. */
+    /** Android 14+: full-screen alarms need a special permission, granted in the system settings. Asked at every start until granted. */
+    private fun fullScreenOk() = Build.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+    private fun openFullScreenSettings() {
+        try { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+    }
+
     private fun askFullScreen() {
         if (Build.VERSION.SDK_INT < 34) return
-        val prefs = getSharedPreferences("app", MODE_PRIVATE)
-        if (getSystemService(NotificationManager::class.java).canUseFullScreenIntent() || prefs.getBoolean("fsiAsked", false)) return
-        prefs.edit().putBoolean("fsiAsked", true).apply()
+        if (fullScreenOk()) return  // asked again at every start until it is granted
         AlertDialog.Builder(this)
             .setTitle("Full-screen alarms")
             .setMessage("To wake you with a full-screen alarm when someone sends one, Bunny Tale needs the \"full-screen notifications\" permission.")
             .setPositiveButton("Open settings") { _, _ ->
-                try { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+                openFullScreenSettings()
             }
             .setNegativeButton("Not now", null)
             .show()
@@ -313,6 +317,12 @@ class MainActivity : AppCompatActivity() {
         fun download(url: String, name: String) {  // long-press on a photo / video in the chat
             if (url.startsWith(BuildConfig.SERVER_URL)) runOnUiThread { this@MainActivity.download(url, name) }
         }
+
+        @JavascriptInterface
+        fun fullScreenOk(): Boolean = this@MainActivity.fullScreenOk()
+
+        @JavascriptInterface
+        fun openFullScreenSettings() = runOnUiThread { this@MainActivity.openFullScreenSettings() }
 
         @JavascriptInterface
         fun takeShared(): String = ShareInbox.forPage()
